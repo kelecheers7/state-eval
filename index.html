@@ -239,6 +239,7 @@
   <span>数据只存在本机浏览器，不上传</span> ·
   <a href="https://github.com/kelecheers7/state-eval/issues" id="fbLink" target="_blank" rel="noopener">反馈 / 提问题</a>
   · <img src="https://visitor-badge.laobi.icu/badge?page_id=kelecheers7.state-eval&left_text=访问" alt="访问计数" loading="lazy">
+  <div id="gcState" style="margin-top:4px"></div>
 </div>
 
 <script>
@@ -786,14 +787,23 @@ refresh();
 
 // 页面访问：不走 count.js 的 onload（那会等 visibilityState 变 visible，微信内置浏览器不可靠）。
 // 等脚本就位后自己发一次，最多重试 6 秒。
+var gcDebug = /[?&]debug=1/.test(location.search);
+function setGcState(msg){
+  if (!gcDebug) return;
+  var el = document.getElementById("gcState");
+  if (el) el.textContent = "统计诊断: " + msg;
+}
+window.addEventListener("error", function(e){ setGcState("JS错误: " + (e.message || "")); });
 (function pageview(){
   var tries = 0;
   (function go(){
     if (window.goatcounter && typeof window.goatcounter.count === "function") {
-      window.goatcounter.count();
+      try { window.goatcounter.count(); setGcState("已发送（vis=" + document.visibilityState + "）"); }
+      catch (e) { setGcState("调用报错: " + (e && e.message)); }
       return;
     }
     if (++tries < 20) setTimeout(go, 300);
+    else setGcState("count.js 未加载");
   })();
 })();
 
