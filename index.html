@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>状态评价表 · 精</title>
+<style>
+  :root{
+    --bg:#0b0b0d; --panel:#151519; --panel-2:#1c1c21; --line:#2a2a31;
+    --fg:#e9e7e3; --dim:#8b8a92; --faint:#5d5c66;
+    --amber:#f0a020; --amber-dim:#7a5210;
+    --ok:#5fbf7f; --bad:#e0574a;
+    --r:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, #1a1408 0%, transparent 55%),
+      radial-gradient(900px 500px at 95% 110%, #101a18 0%, transparent 50%),
+      var(--bg);
+    color:var(--fg);
+    font:15px/1.55 "Inter","Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100%;
+    padding:32px 20px 64px;
+  }
+  .wrap{max-width:880px;margin:0 auto}
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:28px;flex-wrap:wrap}
+  h1{font-size:19px;font-weight:650;letter-spacing:.02em}
+  h1 small{font-weight:400;color:var(--faint);font-size:13px;margin-left:8px;letter-spacing:0}
+  .date{color:var(--dim);font-size:13px}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+  .card + .card{margin-top:14px}
+
+  /* ---------- tier badge ---------- */
+  .tier-row{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+  .tier-badge{
+    display:flex;align-items:baseline;gap:10px;
+    padding:14px 22px;border-radius:12px;
+    background:linear-gradient(180deg,#221a0c,#161309);
+    border:1px solid var(--amber-dim);
+  }
+  .tier-badge .lvl{font-size:34px;font-weight:700;color:var(--amber);letter-spacing:.04em;line-height:1}
+  .tier-badge .cap{font-size:12px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase}
+  .tier-meta{font-size:13px;color:var(--dim);line-height:1.9}
+  .tier-meta b{color:var(--fg);font-weight:600}
+  .tier-meta .veto{color:var(--bad)}
+
+  /* ---------- buttons ---------- */
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  .btn{
+    padding:9px 18px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel-2);transition:.14s;font-size:14px;
+  }
+  .btn:hover{border-color:#3a3a44;background:#222228}
+  .btn-primary{background:var(--amber);color:#140f04;border-color:var(--amber);font-weight:600}
+  .btn-primary:hover{background:#ffb02e;border-color:#ffb02e}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+
+  /* ---------- test grid ---------- */
+  .tests{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+  @media(max-width:720px){.tests{grid-template-columns:1fr}}
+  .tile{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+    padding:18px;position:relative;overflow:hidden;transition:.18s;
+  }
+  .tile.done{border-color:#2f4a38}
+  .tile.active{border-color:var(--amber-dim);box-shadow:0 0 0 1px var(--amber-dim) inset}
+  .tile h3{font-size:14px;font-weight:600;margin-bottom:4px}
+  .tile .sub{font-size:12px;color:var(--faint);line-height:1.6}
+  .tile .score{margin-top:12px;font-size:26px;font-weight:700;color:var(--amber)}
+  .tile .score span{font-size:12px;color:var(--dim);font-weight:400;margin-left:4px}
+
+  /* ---------- stage ---------- */
+  #stage{margin-top:14px;display:none}
+  #stage.on{display:block}
+  .stage-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+  .stage-head h2{font-size:15px;font-weight:600}
+  .timer{font-size:15px;color:var(--amber);letter-spacing:.06em}
+
+  .prompt{
+    font-size:44px;font-weight:700;letter-spacing:.18em;text-align:center;
+    padding:34px 0;user-select:none;
+  }
+  .hint{text-align:center;color:var(--dim);font-size:13px;margin-bottom:18px}
+  .input-row{display:flex;gap:10px;justify-content:center}
+  input[type=text]{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:9px;
+    color:var(--fg);font-size:22px;padding:10px 16px;text-align:center;
+    letter-spacing:.3em;width:220px;font-variant-numeric:tabular-nums;
+  }
+  input[type=text]:focus{outline:none;border-color:var(--amber-dim)}
+
+  /* symbol map */
+  .symmap{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:20px}
+  .symmap div{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:9px;
+    padding:8px 13px;text-align:center;min-width:54px;
+  }
+  .symmap .s{font-size:19px;display:block;line-height:1.2}
+  .symmap .d{font-size:11px;color:var(--dim)}
+  .sym-big{font-size:56px;text-align:center;padding:14px 0;font-weight:700}
+
+  /* stroop */
+  .stroop-word{font-size:76px;font-weight:800;text-align:center;padding:26px 0;user-select:none;line-height:1}
+  .swatches{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .sw{
+    width:96px;padding:11px 0;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel-2);text-align:center;font-size:14px;transition:.12s;
+  }
+  .sw:hover{border-color:#3a3a44}
+  .sw kbd{display:block;font-size:10px;color:var(--faint);margin-top:3px;font-family:inherit}
+  .numkeys{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:18px}
+  .nk{
+    width:52px;height:48px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel-2);font-size:19px;font-variant-numeric:tabular-nums;
+    transition:.12s;
+  }
+  .nk:hover{border-color:#3a3a44;background:#222228}
+  .nk:active{background:var(--amber);color:#140f04}
+
+  /* ---------- history ---------- */
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--faint);font-weight:500;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase}
+  td:first-child,th:first-child{text-align:left}
+  tbody tr:hover{background:#1a1a1f}
+  .pill{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11.5px;border:1px solid var(--line)}
+  .pill.hi{color:var(--amber);border-color:var(--amber-dim)}
+  .pill.lo{color:var(--dim)}
+  .empty{color:var(--faint);font-size:13px;padding:18px 0;text-align:center}
+
+  .note{font-size:12.5px;color:var(--faint);line-height:1.7;margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+  .note b{color:var(--dim)}
+  .row-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .flash{animation:flash .4s}
+  @keyframes flash{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>状态评价表<small>精 · 三题客观打分</small></h1>
+    <div class="date" id="today"></div>
+  </header>
+
+  <!-- 今日结果 -->
+  <div class="card" id="resultCard">
+    <div class="tier-row">
+      <div class="tier-badge">
+        <span class="lvl" id="tierNow">—</span>
+        <span class="cap">当前档</span>
+      </div>
+      <div class="tier-meta" id="tierMeta">
+        <div>还没有今天的记录。</div>
+      </div>
+      <div style="margin-left:auto">
+        <button class="btn btn-primary" id="startBtn">开始测试 · 约 3 分钟</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 三个测试得分 -->
+  <div class="tests">
+    <div class="tile" id="tile1">
+      <h3>T1 · 工作记忆</h3>
+      <div class="sub">数字倒背，取最长全对长度</div>
+      <div class="score" id="s1">—<span>位</span></div>
+    </div>
+    <div class="tile" id="tile2">
+      <h3>T2 · 加工速度</h3>
+      <div class="sub">符号→数字替换，45 秒正确数</div>
+      <div class="score" id="s2">—<span>个</span></div>
+    </div>
+    <div class="tile" id="tile3">
+      <h3>T3 · 抑制控制</h3>
+      <div class="sub">Stroop 念字色，45 秒净分</div>
+      <div class="score" id="s3">—<span>分</span></div>
+    </div>
+  </div>
+
+  <!-- 测试舞台 -->
+  <div class="card" id="stage">
+    <div class="stage-head">
+      <h2 id="stageTitle"></h2>
+      <div class="timer num" id="stageTimer"></div>
+    </div>
+    <div id="stageBody"></div>
+  </div>
+
+  <!-- 历史 -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="font-size:15px;font-weight:600">历史记录</h2>
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="copyBtn" style="font-size:12.5px;padding:6px 12px">复制结果</button>
+          <button class="btn" id="exportBtn" style="font-size:12.5px;padding:6px 12px">导出 JSON</button>
+        </div>
+    </div>
+    <div id="historyBox"></div>
+    <div class="note">
+      <b>取值规则</b>　r<sub>i</sub> = 今日分 ÷ 基线中位数；S = 三项 r 的中位数。
+      S ≥ 1.00 高｜0.85–1.00 中｜0.70–0.85 低｜&lt; 0.70 极低。
+      任一 r &lt; 0.6 降一档（崩溃否决）。
+      <br><b>基线</b>　最近 10 次各项中位数，第 6 次起启用；前 5 次用绝对阈值粗判。
+      <br><b>硬条件</b>　当天没有 ≥90 分钟连续不被打断的时间块，最高只给「中」。
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+"use strict";
+
+// ============ 常量 ============
+const KEY = "state-eval-v1";
+
+const TIERS = ["极低","低","中","高"];
+const TIER_DESC = {
+  "极低":"顺手做：图标、置顶、删广告、换源、解绑。可中断。",
+  "低"  :"机械类：备份、同步、设置、绑定、下载。步骤明确，不需现场推理。",
+  "中"  :"单次完成：研究配置、学教程、原理理解、规划分析。不跨天。",
+  "高"  :"成块攻坚：破解、逆向、脚本、开发、构建、部署。反复试错，中断要重进状态。"
+};
+
+// 前 5 次没有基线时用的绝对阈值（设计选择，非实证最优）
+const ABS = {
+  t1: [3, 4, 5, 6],     // <4 极低, 4 低, 5 中, >=6 高   (最长全对位长度)
+  t2: [20, 30, 40, 999],// <20 极低, <30 低, <40 中, >=40 高 (45 秒正确数)
+  t3: [25, 40, 55, 999] // 同上（净分）；原 10/20/30 量纲太低，45 秒 Stroop 几乎人人「高」
+};
+
+const SYMBOLS = ["λ","π","Ω","Δ","Ψ","Φ","Σ","Θ","Ξ"];
+const DIGITS  = ["1","2","3","4","5","6","7","8","9"];
+const COLORS  = [
+  {name:"红", css:"#e0574a"},
+  {name:"绿", css:"#5fbf7f"},
+  {name:"蓝", css:"#4a8fe0"},
+  {name:"黄", css:"#e0c04a"}
+];
+
+// ============ 存储 ============
+function load(){
+  try{ return JSON.parse(localStorage.getItem(KEY)) || {history:[]}; }
+  catch(e){ return {history:[]}; }
+}
+function save(db){
+  localStorage.setItem(KEY, JSON.stringify(db));
+}
+let DB = load();
+
+// ============ 工具 ============
+const $ = s => document.querySelector(s);
+const rnd = n => Math.floor(Math.random()*n);
+const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; };
+function median(arr){
+  const a = arr.filter(x=>typeof x==="number" && isFinite(x)).sort((x,y)=>x-y);
+  if(!a.length) return NaN;
+  const m = Math.floor(a.length/2);
+  return a.length%2 ? a[m] : (a[m-1]+a[m])/2;
+}
+function fmt(ts){
+  const d = new Date(ts);
+  const p = n => String(n).padStart(2,"0");
+  return `${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function tierFromS(s){
+  if(s >= 1.00) return "高";
+  if(s >= 0.85) return "中";
+  if(s >= 0.70) return "低";
+  return "极低";
+}
+function tierFromAbs(key, v){
+  const t = ABS[key];
+  if(v < t[0]) return "极低";
+  if(v < t[1]) return "低";
+  if(v < t[2]) return "中";
+  return "高";
+}
+function tierIndex(t){ return TIERS.indexOf(t); }
+function dropTier(t){
+  const i = tierIndex(t);
+  return i <= 0 ? "极低" : TIERS[i-1];
+}
+function capTier(t, cap){
+  return tierIndex(t) > tierIndex(cap) ? cap : t;
+}
+
+// ============ 基线 ============
+function baseline(){
+  const h = DB.history.slice(-10);
+  return {
+    n: h.length,
+    t1: median(h.map(r=>r.t1)),
+    t2: median(h.map(r=>r.t2)),
+    t3: median(h.map(r=>r.t3))
+  };
+}
+
+// ============ 合成 ============
+function compose(t1,t2,t3,hasBlock){
+  const base = baseline();
+  const useRatio = base.n >= 5;   // 第 6 次起启用比值
+
+  let r1,r2,r3,S,tier,veto=false;
+
+  if(useRatio && isFinite(base.t1) && isFinite(base.t2) && isFinite(base.t3)){
+    r1 = t1/base.t1; r2 = t2/base.t2; r3 = t3/base.t3;
+    S = median([r1,r2,r3]);
+    tier = tierFromS(S);
+    if(r1 < 0.6 || r2 < 0.6 || r3 < 0.6){ veto = true; tier = dropTier(tier); }
+  } else {
+    // 冷启动：三项各判一档，取中位数档（不为单项噪声过低）
+    const a = tierFromAbs("t1",t1), b = tierFromAbs("t2",t2), c = tierFromAbs("t3",t3);
+    const idx = [tierIndex(a),tierIndex(b),tierIndex(c)].sort((x,y)=>x-y);
+    tier = TIERS[idx[1]];
+    r1 = r2 = r3 = null;
+    S = null;
+  }
+
+  if(!hasBlock) tier = capTier(tier, "中");
+
+  return {t1,t2,t3,r1,r2,r3,S,tier,veto,useRatio,hasBlock,
+          baseN: base.n, base:{t1:base.t1,t2:base.t2,t3:base.t3}};
+}
+
+// ============ 渲染 ============
+function renderResult(rec){
+  const el = $("#tierNow");
+  const meta = $("#tierMeta");
+  if(!rec){
+    el.textContent = "—";
+    meta.innerHTML = "<div>还没有今天的记录。</div>";
+    $("#s1").innerHTML = '—<span>位</span>';
+    $("#s2").innerHTML = '—<span>个</span>';
+    $("#s3").innerHTML = '—<span>分</span>';
+    ["#tile1","#tile2","#tile3"].forEach(s=>$(s).classList.remove("done"));
+    return;
+  }
+  el.textContent = rec.tier;
+
+  const lines = [];
+  lines.push(`<div>${TIER_DESC[rec.tier]}</div>`);
+
+  if(rec.useRatio && isFinite(rec.S)){
+    const f = x => (x==null||!isFinite(x)) ? "—" : x.toFixed(2);
+    lines.push(`<div>S = <b class="num">${f(rec.S)}</b>　r = <span class="num">${f(rec.r1)} / ${f(rec.r2)} / ${f(rec.r3)}</span>` +
+               (rec.veto ? `　<span class="veto">崩溃否决已触发</span>` : "") + `</div>`);
+    lines.push(`<div>基线（最近 ${rec.baseN} 次中位数）：<span class="num">${f(rec.base.t1)} 位 / ${f(rec.base.t2)} 个 / ${f(rec.base.t3)} 分</span></div>`);
+  } else {
+    lines.push(`<div>冷启动阶段（已有 ${rec.baseN}/5 次），按绝对阈值粗判。</div>`);
+  }
+  if(!rec.hasBlock) lines.push(`<div class="veto">无 ≥90 分钟连续块，已封顶「中」</div>`);
+
+  meta.innerHTML = lines.join("");
+  $("#s1").innerHTML = `${rec.t1}<span>位</span>`;
+  $("#s2").innerHTML = `${rec.t2}<span>个</span>`;
+  $("#s3").innerHTML = `${rec.t3}<span>分</span>`;
+  $("#tile1").classList.add("done");
+  $("#tile2").classList.add("done");
+  $("#tile3").classList.add("done");
+}
+
+function renderHistory(){
+  const box = $("#historyBox");
+  const h = DB.history.slice(-20).reverse();
+  if(!h.length){ box.innerHTML = '<div class="empty">还没有记录。跑第一次，基线从这里开始。</div>'; return; }
+
+  const rows = h.map(r=>{
+    const f = x => (x==null||!isFinite(x)) ? "—" : (typeof x === "number" && x < 10 ? x.toFixed(2) : x);
+    const hi = r.tier === "高" || r.tier === "中";
+    return `<tr>
+      <td>${fmt(r.ts)}</td>
+      <td class="num">${r.t1}</td>
+      <td class="num">${r.t2}</td>
+      <td class="num">${r.t3}</td>
+      <td class="num">${f(r.S)}</td>
+      <td><span class="pill ${hi?'hi':'lo'}">${r.tier}</span>${r.veto?' <span class="pill lo">否决</span>':''}${r.hasBlock?'':' <span class="pill lo">无块</span>'}</td>
+    </tr>`;
+  }).join("");
+
+  box.innerHTML = `<table>
+    <thead><tr><th>时间</th><th>T1</th><th>T2</th><th>T3</th><th>S</th><th>档位</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+function renderTodayChip(){
+  const d = new Date();
+  const p = n => String(n).padStart(2,"0");
+  $("#today").textContent = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}　共 ${DB.history.length} 次记录`;
+}
+
+// ============ 状态机 ============
+const ST = {
+  t1:null, t2:null, t3:null,
+  running:false
+};
+
+function showStage(title, timerText){
+  $("#stage").classList.add("on");
+  $("#stageTitle").textContent = title;
+  $("#stageTimer").textContent = timerText || "";
+  $("#stage").scrollIntoView({behavior:"smooth", block:"center"});
+}
+function hideStage(){
+  $("#stage").classList.remove("on");
+  $("#stageBody").innerHTML = "";
+  $("#stageTimer").textContent = "";
+}
+
+// ---------- T1 数字倒背 ----------
+function runT1(){
+  const lengths = [4,5,6,7,8,9];
+  const trials = [];   // {len, digits}
+  lengths.forEach(len=>{
+    let s = "";
+    for(let i=0;i<len;i++) s += rnd(10);
+    trials.push({len, digits:s});
+  });
+
+  let idx = 0, best = 0, stopped = false;
+  ST.t1 = null;
+
+  function nextTrial(){
+    if(idx >= trials.length){ finish(); return; }
+    const t = trials[idx];
+    showStage("T1 · 工作记忆", `第 ${idx+1} / ${trials.length} 组　长度 ${t.len}`);
+
+    $("#stageBody").innerHTML = `<div class="prompt num" id="showNum">${t.digits}</div>
+      <div class="hint">4 秒后消失，然后倒着打出来</div>`;
+
+    setTimeout(()=>{
+      $("#stageBody").innerHTML = `<div class="hint">倒序输入这 ${t.len} 位数字，回车提交</div>
+        <div class="input-row"><input type="text" id="ansInput" autocomplete="off" inputmode="numeric" maxlength="12"></div>`;
+      const inp = $("#ansInput");
+      inp.focus();
+      inp.addEventListener("keydown", e=>{
+        if(e.key !== "Enter") return;
+        const want = t.digits.split("").reverse().join("");
+        if(inp.value.trim() === want){
+          if(t.len > best) best = t.len;
+          idx++;
+          nextTrial();
+        } else {
+          finish();
+        }
+      });
+    }, 4000);
+  }
+
+  function finish(){
+    stopped = true;
+    ST.t1 = best;
+    hideStage();
+    // 若 4 位就错，best 为 0；给最低分 1 避免除零以外的怪值
+    if(ST.t1 === 0) ST.t1 = 1;
+    stepDone("t1");
+  }
+
+  nextTrial();
+}
+
+// ---------- T2 符号替换 ----------
+function runT2(){
+  const map = SYMBOLS.map((s,i)=>({sym:s, digit:DIGITS[i]}));
+  let correct = 0, wrong = 0, left = 45;
+  let current = null;
+  ST.t2 = null;
+
+  showStage("T2 · 加工速度", "45s");
+
+  function render(){
+    $("#stageTimer").textContent = left + "s";
+    const mapHtml = map.map(m=>`<div><span class="s">${m.sym}</span><span class="d">${m.digit}</span></div>`).join("");
+    $("#stageBody").innerHTML = `
+      <div class="symmap">${mapHtml}</div>
+      <div class="sym-big num">${current.sym}</div>
+      <div class="numkeys">${DIGITS.map(d=>`<button class="nk" data-d="${d}">${d}</button>`).join("")}</div>
+      <div class="hint">按键盘数字键或点数字　正确 <b id="cOk">${correct}</b>　错 <b id="cBad">${wrong}</b></div>`;
+  }
+
+  function pick(){
+    current = map[rnd(map.length)];
+    render();
+  }
+
+  function onKey(e){
+    const d = e.key;
+    if(!/^[1-9]$/.test(d)) return;
+    answer(Number(d));
+  }
+  function answer(n){
+    if(!current) return;
+    if(n === Number(current.digit)) correct++; else wrong++;
+    pick();
+  }
+
+  $("#stageBody").onclick = e=>{
+    const b = e.target.closest(".nk");
+    if(b) answer(Number(b.dataset.d));
+  };
+
+  pick();
+  window.addEventListener("keydown", onKey);
+
+  const iv = setInterval(()=>{
+    left--;
+    if(left <= 0){
+      clearInterval(iv);
+      window.removeEventListener("keydown", onKey);
+      ST.t2 = correct;
+      hideStage();
+      stepDone("t2");
+      return;
+    }
+    $("#stageTimer").textContent = left + "s";
+  }, 1000);
+}
+
+// ---------- T3 Stroop ----------
+function runT3(){
+  let correct = 0, wrong = 0, left = 45;
+  let word = null;
+  ST.t3 = null;
+
+  showStage("T3 · 抑制控制", "45s");
+
+  function pick(){
+    const wordColor = COLORS[rnd(COLORS.length)];
+    let ink = COLORS[rnd(COLORS.length)];
+    // 让冲突占多数（约 75%），这样测的是抑制而非纯识别
+    if(Math.random() < 0.25) ink = wordColor;
+    word = {wordColor, ink};
+    render();
+  }
+
+  function render(){
+    $("#stageTimer").textContent = left + "s";
+    const sw = COLORS.map((c,i)=>`<button class="sw" data-i="${i}" style="border-color:${c.css}55">
+        <span style="color:${c.css}">${c.name}</span><kbd>${i+1}</kbd></button>`).join("");
+    $("#stageBody").innerHTML = `
+      <div class="hint">这个字的<span style="color:var(--fg)">颜色</span>是什么？忽略它写的字</div>
+      <div class="stroop-word" style="color:${word.ink.css}">${word.wordColor.name}</div>
+      <div class="swatches">${sw}</div>
+      <div class="hint">正确 <b id="cOk">${correct}</b>　错 <b id="cBad">${wrong}</b></div>`;
+  }
+
+  function answer(i){
+    if(i === COLORS.indexOf(word.ink)) correct++; else wrong++;
+    pick();
+  }
+
+  // 覆盖式赋值：重复跑 T3 时旧监听被顶掉，不会叠加（addEventListener 会越叠越多）
+  $("#stageBody").onclick = e=>{
+    const b = e.target.closest(".sw");
+    if(b) answer(Number(b.dataset.i));
+  };
+
+  function onKey(e){
+    const n = Number(e.key);
+    if(n >= 1 && n <= 4) answer(n-1);
+  }
+  window.addEventListener("keydown", onKey);
+
+  pick();
+
+  const iv = setInterval(()=>{
+    left--;
+    if(left <= 0){
+      clearInterval(iv);
+      window.removeEventListener("keydown", onKey);
+      ST.t3 = correct - wrong;
+      if(ST.t3 < 0) ST.t3 = 0;
+      hideStage();
+      stepDone("t3");
+      return;
+    }
+    $("#stageTimer").textContent = left + "s";
+  }, 1000);
+}
+
+// ---------- 编排 ----------
+function stepDone(which){
+  if(which === "t1"){ $("#s1").innerHTML = `${ST.t1}<span>位</span>`; $("#tile1").classList.add("done"); runT2(); }
+  if(which === "t2"){ $("#s2").innerHTML = `${ST.t2}<span>个</span>`; $("#tile2").classList.add("done"); runT3(); }
+  if(which === "t3"){ $("#s3").innerHTML = `${ST.t3}<span>分</span>`; $("#tile3").classList.add("done"); complete(); }
+}
+
+function complete(){
+  ST.running = false;
+  $("#startBtn").disabled = false;
+  $("#startBtn").textContent = "再测一次";
+
+  // 询问是否有连续块（硬条件）
+  const hasBlock = window.confirm(
+    "今天有没有 ≥90 分钟连续、不被打断的时间块？\n\n" +
+    "有 → 点「确定」，档位不受限。\n" +
+    "没有 → 点「取消」，档位封顶「中」。"
+  );
+
+  const rec = compose(ST.t1, ST.t2, ST.t3, hasBlock);
+  rec.ts = Date.now();
+  DB.history.push(rec);
+  save(DB);
+
+  renderResult(rec);
+  renderHistory();
+  renderTodayChip();
+  $("#resultCard").classList.add("flash");
+  setTimeout(()=>$("#resultCard").classList.remove("flash"), 450);
+}
+
+function start(){
+  if(ST.running) return;
+  ST.running = true;
+  ST.t1 = ST.t2 = ST.t3 = null;
+  $("#startBtn").disabled = true;
+  $("#startBtn").textContent = "进行中…";
+  ["#tile1","#tile2","#tile3"].forEach(s=>$(s).classList.remove("done"));
+  runT1();
+}
+
+// ============ 导出 ============
+$("#exportBtn").addEventListener("click", ()=>{
+  const blob = new Blob([JSON.stringify(DB, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  const d = new Date();
+  const p = n => String(n).padStart(2,"0");
+  a.download = `state-eval-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}.json`;
+  a.click();
+});
+
+// ============ 复制结果（给被测试者回传用） ============
+$("#copyBtn").addEventListener("click", async ()=>{
+  const r = DB.history[DB.history.length-1];
+  if(!r){ $("#copyBtn").textContent = "先测一次"; setTimeout(()=>$("#copyBtn").textContent="复制结果", 1200); return; }
+  const d = new Date(r.ts), p = n => String(n).padStart(2,"0");
+  const f = x => (x==null || !isFinite(x)) ? "—" : x.toFixed(2);
+  const lines = [
+    `状态评价表 ${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`,
+    `档位：${r.tier}`,
+    `T1 数字倒背 ${r.t1} 位　T2 加工速度 ${r.t2} 个　T3 Stroop 净分 ${r.t3} 分`,
+    (r.S==null) ? `冷启动（已有 ${r.baseN}/5 次）`
+                : `S=${f(r.S)}　r=${f(r.r1)}/${f(r.r2)}/${f(r.r3)}${r.veto?"　崩溃否决":""}`,
+    (r.hasBlock ? "有 ≥90 分钟连续块" : "无 ≥90 分钟连续块（已封顶「中」）")
+  ];
+  const text = lines.join("\n");
+  try{
+    await navigator.clipboard.writeText(text);
+  }catch(e){
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); }catch(_){}
+    ta.remove();
+  }
+  $("#copyBtn").textContent = "已复制";
+  setTimeout(()=>$("#copyBtn").textContent="复制结果", 1200);
+});
+
+$("#startBtn").addEventListener("click", start);
+
+// ============ 初始化 ============
+(function init(){
+  renderTodayChip();
+  renderHistory();
+  const today = DB.history.filter(r=>{
+    const a = new Date(r.ts), b = new Date();
+    return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+  });
+  renderResult(today.length ? today[today.length-1] : null);
+})();
+
+})();
+</script>
+</body>
+</html>
