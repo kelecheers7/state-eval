@@ -8,6 +8,7 @@
 <meta property="og:title" content="状态评价表 · 3 分钟脑力自测">
 <meta property="og:description" content="三分钟三道题，量一量你今天的大脑状态。">
 <meta name="theme-color" content="#0b0b0d">
+<script data-goatcounter="https://kelecheers.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <style>
   :root{
     --bg:#0b0b0d; --panel:#151519; --panel-2:#1c1c21; --line:#2a2a31;
@@ -283,6 +284,14 @@ let DB = load();
 
 // ============ 工具 ============
 const $ = s => document.querySelector(s);
+// GoatCounter 事件（脚本加载失败时静默跳过，不影响页面）
+function gc(name, title){
+  try{
+    if(window.goatcounter && typeof window.goatcounter.count === "function"){
+      window.goatcounter.count({path: name, title: title || name, event: true});
+    }
+  }catch(e){}
+}
 const rnd = n => Math.floor(Math.random()*n);
 const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; };
 function median(arr){
@@ -647,6 +656,8 @@ function complete(hasBlock){
   rec.ts = Date.now();
   DB.history.push(rec);
   save(DB);
+  const TIER_EVENT = {"极低":"vlow","低":"low","中":"mid","高":"high"};
+  gc("done-" + (TIER_EVENT[rec.tier] || "other"), "完成测试 " + rec.tier);
 
   renderResult(rec);
   renderHistory();
@@ -657,6 +668,7 @@ function complete(hasBlock){
 
 function start(){
   if(ST.running) return;
+  gc("start", "开始测试");
   ST.running = true;
   ST.t1 = ST.t2 = ST.t3 = null;
   $("#startBtn").disabled = true;
@@ -720,6 +732,7 @@ $("#clearBtn").addEventListener("click", ()=>{
 // 反馈：带上最近一次结果，在新窗口打开 GitHub issue
 $("#fbLink").addEventListener("click", e=>{
   e.preventDefault();
+  gc("feedback", "点了反馈");
   const r = DB.history[DB.history.length-1];
   const title = "状态评价表反馈";
   const body = r
