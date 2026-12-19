@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>状态评价表 · 精</title>
+<title>状态评价表 · 3 分钟脑力自测</title>
+<meta name="description" content="三分钟三道题：数字倒背、符号替换、字色干扰。测今天的大脑状态，四档打分，带历史记录与 JSON 导出/导入。数据只存在本机浏览器，不上传。">
+<meta property="og:title" content="状态评价表 · 3 分钟脑力自测">
+<meta property="og:description" content="三分钟三道题，量一量你今天的大脑状态。">
+<meta name="theme-color" content="#0b0b0d">
 <style>
   :root{
     --bg:#0b0b0d; --panel:#151519; --panel-2:#1c1c21; --line:#2a2a31;
@@ -139,15 +143,28 @@
   .row-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
   .flash{animation:flash .4s}
   @keyframes flash{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .intro{font-size:13.5px;color:var(--dim);line-height:1.85}
+  .intro p + p{margin-top:2px}
+  .foot{margin-top:26px;text-align:center;font-size:12px;color:var(--faint);line-height:1.9}
+  .foot a{color:var(--dim)}
+  .foot img{vertical-align:middle;height:18px;margin-left:6px}
 </style>
 </head>
 <body>
 <div class="wrap">
 
   <header>
-    <h1>状态评价表<small>精 · 三题客观打分</small></h1>
+    <h1>状态评价表<small>精 · 三题客观打分 · 约 3 分钟</small></h1>
     <div class="date" id="today"></div>
   </header>
+
+  <!-- 说明 -->
+  <div class="card intro">
+    <p>三分钟，三道小题，量一下你今天的大脑状态。</p>
+    <p>T1 数字倒背（工作记忆）· T2 符号替换（加工速度）· T3 字色干扰（抑制控制）。</p>
+    <p>结果分四档，用来判断今天适合做什么难度的事。数据只存在你这台设备的浏览器里，不上传。</p>
+  </div>
 
   <!-- 今日结果 -->
   <div class="card" id="resultCard">
@@ -179,7 +196,7 @@
     </div>
     <div class="tile" id="tile3">
       <h3>T3 · 抑制控制</h3>
-      <div class="sub">Stroop 念字色，45 秒净分</div>
+      <div class="sub">字色干扰：忽略字义、选颜色。45 秒净分</div>
       <div class="score" id="s3">—<span>分</span></div>
     </div>
   </div>
@@ -200,6 +217,9 @@
         <div style="display:flex;gap:8px">
           <button class="btn" id="copyBtn" style="font-size:12.5px;padding:6px 12px">复制结果</button>
           <button class="btn" id="exportBtn" style="font-size:12.5px;padding:6px 12px">导出 JSON</button>
+          <button class="btn" id="importBtn" style="font-size:12.5px;padding:6px 12px">导入 JSON</button>
+          <button class="btn" id="clearBtn" style="font-size:12.5px;padding:6px 12px">清空记录</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
         </div>
     </div>
     <div id="historyBox"></div>
@@ -214,6 +234,12 @@
 
 </div>
 
+<div class="wrap foot">
+  <span>数据只存在本机浏览器，不上传</span> ·
+  <a href="https://github.com/kelecheers7/state-eval/issues" id="fbLink" target="_blank" rel="noopener">反馈 / 提问题</a>
+  · <img src="https://visitor-badge.laobi.icu/badge?page_id=kelecheers7.state-eval&left_text=访问" alt="访问计数" loading="lazy">
+</div>
+
 <script>
 (function(){
 "use strict";
@@ -223,10 +249,10 @@ const KEY = "state-eval-v1";
 
 const TIERS = ["极低","低","中","高"];
 const TIER_DESC = {
-  "极低":"顺手做：图标、置顶、删广告、换源、解绑。可中断。",
-  "低"  :"机械类：备份、同步、设置、绑定、下载。步骤明确，不需现场推理。",
-  "中"  :"单次完成：研究配置、学教程、原理理解、规划分析。不跨天。",
-  "高"  :"成块攻坚：破解、逆向、脚本、开发、构建、部署。反复试错，中断要重进状态。"
+  "极低":"今天大脑在省电。只做不用想的事：整理、收拾、收尾。硬活留到改天。",
+  "低"  :"能做步骤明确的活：备份、整理、照教程操作。别硬啃新东西。",
+  "中"  :"能完成一次性的中等任务：看教程、做规划、写一版东西。别排跨天的硬仗。",
+  "高"  :"能啃硬的。适合写代码、做项目、反复试错——中断了还能重新进状态。"
 };
 
 // 前 5 次没有基线时用的绝对阈值（设计选择，非实证最优）
@@ -251,7 +277,7 @@ function load(){
   catch(e){ return {history:[]}; }
 }
 function save(db){
-  localStorage.setItem(KEY, JSON.stringify(db));
+  try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){}
 }
 let DB = load();
 
@@ -433,15 +459,18 @@ function runT1(){
     showStage("T1 · 工作记忆", `第 ${idx+1} / ${trials.length} 组　长度 ${t.len}`);
 
     $("#stageBody").innerHTML = `<div class="prompt num" id="showNum">${t.digits}</div>
-      <div class="hint">4 秒后消失，然后倒着打出来</div>`;
+      <div class="hint">${t.len} 秒后消失，然后倒着打出来</div>`;
 
     setTimeout(()=>{
-      $("#stageBody").innerHTML = `<div class="hint">倒序输入这 ${t.len} 位数字，回车提交</div>
-        <div class="input-row"><input type="text" id="ansInput" autocomplete="off" inputmode="numeric" maxlength="12"></div>`;
+      $("#stageBody").innerHTML = `<div class="hint">倒序输入这 ${t.len} 位数字，按回车或点「提交」</div>
+        <div class="input-row"><input type="text" id="ansInput" autocomplete="off" inputmode="numeric" maxlength="12">
+        <button class="btn btn-primary" id="ansBtn" type="button">提交</button></div>`;
       const inp = $("#ansInput");
-      inp.focus();
-      inp.addEventListener("keydown", e=>{
-        if(e.key !== "Enter") return;
+      const btn = $("#ansBtn");
+      let submitted = false;
+      const submit = ()=>{
+        if(submitted) return;
+        submitted = true;
         const want = t.digits.split("").reverse().join("");
         if(inp.value.trim() === want){
           if(t.len > best) best = t.len;
@@ -450,8 +479,11 @@ function runT1(){
         } else {
           finish();
         }
-      });
-    }, 4000);
+      };
+      btn.addEventListener("click", submit);
+      inp.addEventListener("keydown", e=>{ if(e.key === "Enter") submit(); });
+      inp.focus();
+    }, t.len * 1000);
   }
 
   function finish(){
@@ -589,20 +621,27 @@ function runT3(){
 function stepDone(which){
   if(which === "t1"){ $("#s1").innerHTML = `${ST.t1}<span>位</span>`; $("#tile1").classList.add("done"); runT2(); }
   if(which === "t2"){ $("#s2").innerHTML = `${ST.t2}<span>个</span>`; $("#tile2").classList.add("done"); runT3(); }
-  if(which === "t3"){ $("#s3").innerHTML = `${ST.t3}<span>分</span>`; $("#tile3").classList.add("done"); complete(); }
+  if(which === "t3"){ $("#s3").innerHTML = `${ST.t3}<span>分</span>`; $("#tile3").classList.add("done"); askBlock(); }
 }
 
-function complete(){
+// 结尾问一句：今天有没有 ≥90 分钟连续块（页面内按钮，不用 confirm）
+function askBlock(){
+  showStage("最后一个问题", "");
+  $("#stageBody").innerHTML = `
+    <div class="hint">今天有没有一段 ≥90 分钟、连续、不被打断的时间？</div>
+    <div class="row-actions" style="justify-content:center;margin-top:18px">
+      <button class="btn btn-primary" id="blkYes" type="button">有</button>
+      <button class="btn" id="blkNo" type="button">没有</button>
+    </div>
+    <div class="hint" style="margin:14px 0 0">没有的话，档位最高只给「中」。</div>`;
+  $("#blkYes").addEventListener("click", ()=>{ hideStage(); complete(true); });
+  $("#blkNo").addEventListener("click", ()=>{ hideStage(); complete(false); });
+}
+
+function complete(hasBlock){
   ST.running = false;
   $("#startBtn").disabled = false;
   $("#startBtn").textContent = "再测一次";
-
-  // 询问是否有连续块（硬条件）
-  const hasBlock = window.confirm(
-    "今天有没有 ≥90 分钟连续、不被打断的时间块？\n\n" +
-    "有 → 点「确定」，档位不受限。\n" +
-    "没有 → 点「取消」，档位封顶「中」。"
-  );
 
   const rec = compose(ST.t1, ST.t2, ST.t3, hasBlock);
   rec.ts = Date.now();
@@ -637,6 +676,59 @@ $("#exportBtn").addEventListener("click", ()=>{
   a.click();
 });
 
+// ============ 导入 / 清空 ============
+$("#importBtn").addEventListener("click", ()=>$("#importFile").click());
+$("#importFile").addEventListener("change", e=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const d = JSON.parse(String(reader.result));
+      if(!d || !Array.isArray(d.history)) throw new Error("bad");
+      const hist = d.history.filter(r=>r && typeof r.ts === "number");
+      if(!hist.length) throw new Error("empty");
+      DB = {history: hist};
+      save(DB);
+      refresh();
+      alert("已导入 " + hist.length + " 条记录");
+    }catch(err){
+      alert("导入失败：不是有效的 state-eval 导出文件");
+    }
+  };
+  reader.readAsText(f);
+  e.target.value = "";
+});
+
+let clearArmed = false, clearTimer = 0;
+$("#clearBtn").addEventListener("click", ()=>{
+  const b = $("#clearBtn");
+  if(!clearArmed){
+    clearArmed = true;
+    b.textContent = "再点一次确认";
+    clearTimer = setTimeout(()=>{ clearArmed = false; b.textContent = "清空记录"; }, 4000);
+    return;
+  }
+  clearTimeout(clearTimer);
+  clearArmed = false;
+  b.textContent = "清空记录";
+  DB = {history: []};
+  try{ localStorage.removeItem(KEY); }catch(_){}
+  refresh();
+});
+
+// 反馈：带上最近一次结果，在新窗口打开 GitHub issue
+$("#fbLink").addEventListener("click", e=>{
+  e.preventDefault();
+  const r = DB.history[DB.history.length-1];
+  const title = "状态评价表反馈";
+  const body = r
+    ? `我的结果：${r.tier}\nT1 ${r.t1}｜T2 ${r.t2}｜T3 ${r.t3}\n\n我想说：`
+    : "我想说：";
+  window.open("https://github.com/kelecheers7/state-eval/issues/new?title=" +
+    encodeURIComponent(title) + "&body=" + encodeURIComponent(body), "_blank");
+});
+
 // ============ 复制结果（给被测试者回传用） ============
 $("#copyBtn").addEventListener("click", async ()=>{
   const r = DB.history[DB.history.length-1];
@@ -667,7 +759,7 @@ $("#copyBtn").addEventListener("click", async ()=>{
 $("#startBtn").addEventListener("click", start);
 
 // ============ 初始化 ============
-(function init(){
+function refresh(){
   renderTodayChip();
   renderHistory();
   const today = DB.history.filter(r=>{
@@ -675,7 +767,9 @@ $("#startBtn").addEventListener("click", start);
     return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
   });
   renderResult(today.length ? today[today.length-1] : null);
-})();
+}
+
+refresh();
 
 })();
 </script>
