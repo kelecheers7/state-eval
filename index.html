@@ -8,7 +8,7 @@
 <meta property="og:title" content="状态评价表 · 3 分钟脑力自测">
 <meta property="og:description" content="三分钟三道题，量一量你今天的大脑状态。">
 <meta name="theme-color" content="#0b0b0d">
-<script data-goatcounter="https://kelecheers.goatcounter.com/count" async src="./count.js"></script>
+<script data-goatcounter="https://kelecheers.goatcounter.com/count" data-goatcounter-settings='{"no_onload": true}' async src="./count.js"></script>
 <style>
   :root{
     --bg:#0b0b0d; --panel:#151519; --panel-2:#1c1c21; --line:#2a2a31;
@@ -783,6 +783,19 @@ function refresh(){
 }
 
 refresh();
+
+// 页面访问：不走 count.js 的 onload（那会等 visibilityState 变 visible，微信内置浏览器不可靠）。
+// 等脚本就位后自己发一次，最多重试 6 秒。
+(function pageview(){
+  var tries = 0;
+  (function go(){
+    if (window.goatcounter && typeof window.goatcounter.count === "function") {
+      window.goatcounter.count();
+      return;
+    }
+    if (++tries < 20) setTimeout(go, 300);
+  })();
+})();
 
 })();
 </script>
