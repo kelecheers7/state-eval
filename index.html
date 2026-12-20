@@ -228,6 +228,11 @@
 
   .intro{font-size:13.5px;color:var(--dim);line-height:1.8}
   .intro p + p{margin-top:2px}
+  .bak-tip{
+    margin:6px 0 12px;padding:9px 12px;border-radius:9px;
+    background:#221a0c;border:1px solid var(--amber-dim);color:var(--amber);
+    font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+  }
   .foot{margin-top:24px;text-align:center;font-size:12px;color:var(--faint);line-height:1.9}
   .foot a{color:var(--dim)}
 </style>
@@ -236,7 +241,7 @@
 <div class="wrap">
 
   <header>
-    <h1>状态评价表<small>精 · 三题客观打分 · v2.1.2</small></h1>
+    <h1>状态评价表<small>精 · 三题客观打分 · v2.2</small></h1>
     <div class="date" id="today"></div>
   </header>
 
@@ -244,7 +249,7 @@
   <div class="card intro">
     <p>三分钟，三道小题，客观测量你今天的大脑状态，用来决定适合做什么难度的事。</p>
     <p>T1 无上限逐位数字倒背（工作记忆，支持起跳难度与失败回退）· T2 随机符号替换（加工速度，45 秒净分）· T3 去色按钮字色干扰（抑制控制，75% 冲突，45 秒净分）。</p>
-    <p>测试分数与历史记录<b>仅存在本机浏览器，不上传</b>；每个访客天然拥有独立个人基线与自适应起跳，无需登录。在线版仅做无 Cookie 的匿名访问与完成次数统计。</p>
+    <p>测试分数与历史记录<b>仅存在本机浏览器，不上传</b>；每个访客天然拥有独立个人基线与自适应起跳，无需登录。<b>不同设备、不同入口（在线版 vs 本地离线文件）的存储互相独立</b>，建议固定单一入口自测并定期导出 JSON 备份。</p>
   </div>
 
   <!-- 今日结果与起跳控制 -->
@@ -319,6 +324,7 @@
         <input type="file" id="importFile" accept=".json,application/json" hidden>
       </div>
     </div>
+    <div id="bakBox"></div>
     <div id="pbBox"></div>
     <div id="chartBox"></div>
     <div class="view-bar" id="viewBar">
@@ -340,7 +346,8 @@
       S ≥ 1.00 高｜0.85–1.00 中｜0.70–0.85 低｜&lt; 0.70 极低。
       任一 r &lt; 0.6 降一档（崩溃否决）。
       <br><b>基线（按天去重）</b>　取最近 10 个不同自然日的每日末次记录算中位数，第 6 天起启用；前 5 天用绝对阈值粗判（T1 &lt;4/4/5/≥6；T2 净分 &lt;12/18/≥26；T3 净分 &lt;16/26/≥38）。
-      <br><b>硬条件与校准</b>　无 ≥90 分钟连续块最高封顶「中」；结尾「体感精力（1–5）」不参与算分，仅供两周后反验客观打分与真实手感的贴合度。
+      <br><b>硬条件与校准</b>　无 ≥90 分钟连续块最高封顶「中」；结尾「体感精力（1–5）」不参与算分，仅供两周后反验客观打分与真实手感的贴合度；不同计分版本的旧记录标为「旧口径」，不混入当前基线与 PB。
+      <br><b>存储提醒</b>　测试中途切离页面将中止本轮以保证计时客观；不同设备及在线版/本地离线版存储互不相通，iOS Safari 长期未访问可能自动清理本地数据，建议每周导出 JSON 备份。
     </div>
   </div>
 
@@ -359,6 +366,9 @@
 // ============ 常量 ============
 const KEY = "state-eval-v1";
 const PREF_KEY = "state-eval-pref-v1";
+const SCHEMA_V = 2; // 计分口径版本：v2 = 无上限掩码T1 + 随机净分T2 + 去色75%冲突T3
+const SLEEP_OPTS = ["<6h","6–7h","≥7h"];
+const PB_KEYS = ["T1","T2","T3"];
 const TIERS = ["极低","低","中","高"];
 const TIER_ENERGY = {"极低":"精极低","低":"精低","中":"精中","高":"精高"};
 const TIER_DESC = {
@@ -384,25 +394,79 @@ const COLORS  = [
   {name:"黄", css:"#e0c04a"}
 ];
 
-// ============ 存储 ============
+// ============ 存储与数据清洗 ============
+function numOrNull(x){ return (typeof x === "number" && isFinite(x)) ? x : null; }
+function escHtml(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function isCurrentSchema(r){ return !!(r && r.v === SCHEMA_V); }
+
+function sanitizeRecord(r){
+  if(!r || typeof r !== "object") return null;
+  if(typeof r.ts !== "number" || !isFinite(r.ts) || r.ts <= 0) return null;
+  if(typeof r.t1 !== "number" || !isFinite(r.t1) || r.t1 < 0) return null;
+  if(typeof r.t2 !== "number" || !isFinite(r.t2) || r.t2 < 0) return null;
+  if(typeof r.t3 !== "number" || !isFinite(r.t3) || r.t3 < 0) return null;
+  if(!TIERS.includes(r.tier)) return null;
+
+  const sleep = (typeof r.sleep === "string" && SLEEP_OPTS.includes(r.sleep)) ? r.sleep : "";
+  const feel = (typeof r.feel === "number" && Number.isInteger(r.feel) && r.feel >= 1 && r.feel <= 5) ? r.feel : null;
+  const newPB = Array.isArray(r.newPB) ? r.newPB.filter(k => PB_KEYS.includes(k)) : [];
+  const v = (typeof r.v === "number" && Number.isInteger(r.v) && r.v >= 1) ? r.v : 1;
+  const base = (r.base && typeof r.base === "object")
+    ? { t1: numOrNull(r.base.t1), t2: numOrNull(r.base.t2), t3: numOrNull(r.base.t3) }
+    : null;
+
+  return {
+    v,
+    ts: r.ts,
+    t1: r.t1, t2: r.t2, t3: r.t3,
+    r1: numOrNull(r.r1), r2: numOrNull(r.r2), r3: numOrNull(r.r3),
+    S: numOrNull(r.S),
+    tier: r.tier,
+    veto: Boolean(r.veto),
+    useRatio: Boolean(r.useRatio),
+    hasBlock: r.hasBlock !== false,
+    sleep,
+    feel,
+    newPB,
+    lowBaseWarn: Boolean(r.lowBaseWarn),
+    baseN: (typeof r.baseN === "number" && isFinite(r.baseN) && r.baseN >= 0) ? Math.floor(r.baseN) : 0,
+    daysAfter: (typeof r.daysAfter === "number" && isFinite(r.daysAfter) && r.daysAfter >= 0) ? Math.floor(r.daysAfter) : 0,
+    base
+  };
+}
+
 function load(){
   try{
     const d = JSON.parse(localStorage.getItem(KEY));
-    return (d && Array.isArray(d.history)) ? d : {history:[]};
+    if(!d || !Array.isArray(d.history)) return {history:[]};
+    return {history: d.history.map(sanitizeRecord).filter(Boolean)};
   }catch(e){ return {history:[]}; }
 }
 function save(db){
   try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){}
 }
 function loadPref(){
-  try{ return JSON.parse(localStorage.getItem(PREF_KEY)) || {t1Mode:"auto"}; }
-  catch(e){ return {t1Mode:"auto"}; }
+  try{
+    const p = JSON.parse(localStorage.getItem(PREF_KEY));
+    if(!p || typeof p !== "object") return {t1Mode:"auto", lastExportTs:0};
+    return {
+      t1Mode: ["auto","3","4","6"].includes(p.t1Mode) ? p.t1Mode : "auto",
+      lastExportTs: (typeof p.lastExportTs === "number" && isFinite(p.lastExportTs)) ? p.lastExportTs : 0
+    };
+  }catch(e){ return {t1Mode:"auto", lastExportTs:0}; }
 }
 function savePref(p){
   try{ localStorage.setItem(PREF_KEY, JSON.stringify(p)); }catch(e){}
 }
 let DB = load();
 let PREF = loadPref();
+if(navigator.storage && typeof navigator.storage.persist === "function"){
+  navigator.storage.persist().catch(()=>{});
+}
 
 // ============ 工具 ============
 const $ = s => document.querySelector(s);
@@ -484,12 +548,12 @@ function genDigits(len){
   return out.join("");
 }
 
-// ============ 基线 & 连续天数 & PB ============
+// ============ 基线 & 连续天数 & PB（仅按当前计分口径 SCHEMA_V 计算） ============
 function baseline(excludeToday){
   const byDay = new Map();
   const today = dayKey(Date.now());
   for(const r of DB.history){
-    if(!r || typeof r.ts !== "number") continue;
+    if(!isCurrentSchema(r) || typeof r.ts !== "number") continue;
     const dk = dayKey(r.ts);
     if(excludeToday && dk === today) continue;
     byDay.set(dk, r);
@@ -503,6 +567,10 @@ function baseline(excludeToday){
     t2: median(days.map(r=>r.t2)),
     t3: median(days.map(r=>r.t3))
   };
+}
+
+function allRecordedDays(){
+  return new Set(DB.history.filter(r=>r && typeof r.ts==="number").map(r=>dayKey(r.ts))).size;
 }
 
 function calcStreak(){
@@ -522,7 +590,7 @@ function calcStreak(){
 }
 
 function getPersonalBest(hist){
-  const arr = hist || DB.history;
+  const arr = (hist || DB.history).filter(isCurrentSchema);
   if(!arr.length) return null;
   let b1 = -Infinity, b2 = -Infinity, b3 = -Infinity;
   for(const r of arr){
@@ -651,15 +719,16 @@ function compose(t1, t2, t3, hasBlock, sleep, feel){
   const daysAfter = base.hasToday ? base.totalDays : base.totalDays + 1;
 
   return {
+    v: SCHEMA_V,
     t1, t2, t3, r1, r2, r3, S, tier, veto,
     useRatio: validBase, hasBlock,
-    sleep: sleep || "",
-    feel: feel || null,
+    sleep: SLEEP_OPTS.includes(sleep) ? sleep : "",
+    feel: (Number.isInteger(feel) && feel >= 1 && feel <= 5) ? feel : null,
     newPB,
     lowBaseWarn,
     baseN: base.n,
     daysAfter,
-    base: {t1: base.t1, t2: base.t2, t3: base.t3}
+    base: {t1: numOrNull(base.t1), t2: numOrNull(base.t2), t3: numOrNull(base.t3)}
   };
 }
 
@@ -705,13 +774,16 @@ function renderResult(rec){
     const f = x => (x==null||!isFinite(x)) ? "—" : x.toFixed(2);
     lines.push(`<div>S = <b class="num">${f(rec.S)}</b>　r = <span class="num">${f(rec.r1)} / ${f(rec.r2)} / ${f(rec.r3)}</span>` +
                (rec.veto ? `　<span class="veto">崩溃否决已触发</span>` : "") + `</div>`);
-    lines.push(`<div>基线（最近 ${rec.baseN} 天中位数）：<span class="num">${f(rec.base.t1)} 位 / ${f(rec.base.t2)} 分 / ${f(rec.base.t3)} 分</span></div>`);
+    if(rec.base){
+      lines.push(`<div>基线（最近 ${rec.baseN} 天中位数）：<span class="num">${f(rec.base.t1)} 位 / ${f(rec.base.t2)} 分 / ${f(rec.base.t3)} 分</span></div>`);
+    }
   } else {
     const shownDays = rec.daysAfter || Math.max(1, baseline(false).totalDays);
-    lines.push(`<div>冷启动阶段（已累计 <b>${Math.min(shownDays,5)}/5</b> 天，第 6 天起启用个人相对基线），本次按绝对阈值粗判。</div>`);
+    lines.push(`<div>冷启动阶段（当前口径已累计 <b>${Math.min(shownDays,5)}/5</b> 天，第 6 天起启用个人相对基线），本次按绝对阈值粗判。</div>`);
   }
+  if(!isCurrentSchema(rec)) lines.push(`<div class="warn">注：本条为旧计分口径记录，不计入 v2.2 基线与 PB。</div>`);
   const ctxParts = [];
-  if(rec.sleep) ctxParts.push(`昨晚睡眠：<b>${rec.sleep}</b>`);
+  if(rec.sleep) ctxParts.push(`昨晚睡眠：<b>${escHtml(rec.sleep)}</b>`);
   if(rec.feel) ctxParts.push(`体感精力：<b>${rec.feel}/5</b>`);
   if(ctxParts.length) lines.push(`<div>${ctxParts.join("　｜　")}</div>`);
   if(!rec.hasBlock) lines.push(`<div class="veto">无 ≥90 分钟连续块，已封顶「中」</div>`);
@@ -727,16 +799,34 @@ function renderResult(rec){
   ["#tile1","#tile2","#tile3"].forEach(s=>{ $(s).classList.remove("active"); $(s).classList.add("done"); });
 }
 
+function renderBackupTip(){
+  const box = $("#bakBox");
+  if(DB.history.length < 3){ box.innerHTML = ""; return; }
+  const refTs = PREF.lastExportTs || DB.history[0].ts;
+  const days = Math.floor((Date.now() - refTs) / 86400000);
+  if(days >= 7){
+    box.innerHTML = `<div class="bak-tip"><span>已超过 <b>${days}</b> 天未导出备份，建议点「导出 JSON」防止浏览器自动清理本地数据。</span></div>`;
+  } else {
+    box.innerHTML = "";
+  }
+}
+
 function renderPB(){
   const box = $("#pbBox");
   const pb = getPersonalBest(DB.history);
-  if(!pb){ box.innerHTML = ""; return; }
+  if(!pb){
+    box.innerHTML = DB.history.length
+      ? `<div class="empty" style="padding:10px 0 4px">当前仅有旧计分口径记录，完成 1 次 v2.2 测试后生成新口径个人最佳（PB）。</div>`
+      : "";
+    return;
+  }
   const streak = calcStreak();
+  const curCnt = DB.history.filter(isCurrentSchema).length;
   box.innerHTML = `<div class="pb-strip">
-    <div class="pb-cell"><div class="k">T1 最高倒背</div><div class="v num"><b>${pb.t1}</b> 位</div><div class="s">${t1NormLabel(pb.t1).replace("常模参考：","")}</div></div>
-    <div class="pb-cell"><div class="k">T2 最高净分</div><div class="v num"><b>${pb.t2}</b> 分</div><div class="s">随机符号替换 45s</div></div>
-    <div class="pb-cell"><div class="k">T3 最高净分</div><div class="v num"><b>${pb.t3}</b> 分</div><div class="s">去色字色干扰 45s</div></div>
-    <div class="pb-cell"><div class="k">连续记录</div><div class="v num"><b>${streak}</b> 天</div><div class="s">共 ${baseline(false).totalDays} 天 / ${DB.history.length} 次</div></div>
+    <div class="pb-cell"><div class="k">T1 最高倒背（v2.2）</div><div class="v num"><b>${pb.t1}</b> 位</div><div class="s">${t1NormLabel(pb.t1).replace("常模参考：","")}</div></div>
+    <div class="pb-cell"><div class="k">T2 最高净分（v2.2）</div><div class="v num"><b>${pb.t2}</b> 分</div><div class="s">随机符号替换 45s</div></div>
+    <div class="pb-cell"><div class="k">T3 最高净分（v2.2）</div><div class="v num"><b>${pb.t3}</b> 分</div><div class="s">去色字色干扰 45s</div></div>
+    <div class="pb-cell"><div class="k">连续记录</div><div class="v num"><b>${streak}</b> 天</div><div class="s">共 ${allRecordedDays()} 天 / 新口径 ${curCnt} 次</div></div>
   </div>`;
 }
 
@@ -762,8 +852,9 @@ function renderChart(){
     const col = (r.tier === "高" || r.tier === "中") ? "#f0a020" : "#8b8a92";
     const d = new Date(r.ts);
     const lbl = `${d.getMonth()+1}/${d.getDate()}`;
-    const tip = `${fmt(r.ts)}｜${r.tier}｜T1:${r.t1} T2:${r.t2} T3:${r.t3}` +
-                (r.sleep ? `｜睡${r.sleep}` : "") + (r.feel ? `｜体感${r.feel}/5` : "");
+    const tip = escHtml(`${fmt(r.ts)}｜${r.tier}｜T1:${r.t1} T2:${r.t2} T3:${r.t3}` +
+                (r.sleep ? `｜睡${r.sleep}` : "") + (r.feel ? `｜体感${r.feel}/5` : "") +
+                (!isCurrentSchema(r) ? "｜旧口径" : ""));
     const showX = (i === 0 || i === pts.length-1 || i % Math.ceil(pts.length/6) === 0);
     return `<circle cx="${x}" cy="${y}" r="3.8" fill="${col}" stroke="#151519" stroke-width="1.5"><title>${tip}</title></circle>` +
            (showX ? `<text x="${x}" y="${H-3}" text-anchor="middle" fill="#5d5c66" font-size="9.5">${lbl}</text>` : "");
@@ -787,6 +878,7 @@ function normComposite(r){
 }
 
 function renderHistory(){
+  renderBackupTip();
   renderPB();
   renderChart();
   const box = $("#historyBox");
@@ -805,11 +897,17 @@ function renderHistory(){
   const f = x => (x==null||!isFinite(x)) ? "—" : x.toFixed(2);
 
   if(histTab === "top"){
-    const ranked = DB.history.slice().sort((a,b)=>{
+    const pool = DB.history.filter(isCurrentSchema);
+    if(!pool.length){
+      box.innerHTML = '<div class="empty">暂无当前计分口径（v2.2）记录，旧口径记录不参与巅峰榜排行。</div>';
+      return;
+    }
+    const ranked = pool.sort((a,b)=>{
       if(topSort === "t1") return (b.t1 - a.t1) || (normComposite(b) - normComposite(a)) || (b.ts - a.ts);
       if(topSort === "t2") return (b.t2 - a.t2) || (normComposite(b) - normComposite(a)) || (b.ts - a.ts);
       if(topSort === "t3") return (b.t3 - a.t3) || (normComposite(b) - normComposite(a)) || (b.ts - a.ts);
-      return (tierIndex(b.tier) - tierIndex(a.tier)) || (normComposite(b) - normComposite(a)) || (b.ts - a.ts);
+      // 综合按纯认知归一化总分排，避免因「无 90 分钟块」封顶「中」而被低分「高」压下去
+      return (normComposite(b) - normComposite(a)) || (tierIndex(b.tier) - tierIndex(a.tier)) || (b.ts - a.ts);
     }).slice(0, 5);
 
     const rows = ranked.map((r, idx)=>{
@@ -823,9 +921,9 @@ function renderHistory(){
         <td class="num ${topSort==='t2'?'col-hi':''}">${r.t2}</td>
         <td class="num ${topSort==='t3'?'col-hi':''}">${r.t3}</td>
         <td class="num">${f(r.S)}</td>
-        <td>${r.sleep || "—"}</td>
+        <td>${escHtml(r.sleep) || "—"}</td>
         <td class="num">${r.feel ? r.feel+"/5" : "—"}</td>
-        <td><span class="pill ${hi?'hi':'lo'}">${r.tier}</span></td>
+        <td><span class="pill ${hi?'hi':'lo'}">${escHtml(r.tier)}</span></td>
       </tr>`;
     }).join("");
 
@@ -838,16 +936,17 @@ function renderHistory(){
   const h = DB.history.slice(-20).reverse();
   const rows = h.map(r=>{
     const hi = r.tier === "高" || r.tier === "中";
-    const pbMark = (r.newPB && r.newPB.length) ? ' <span class="pill hi">PB</span>' : '';
+    const pbMark = (r.newPB && r.newPB.length && isCurrentSchema(r)) ? ' <span class="pill hi">PB</span>' : '';
+    const oldMark = !isCurrentSchema(r) ? ' <span class="pill lo">旧口径</span>' : '';
     return `<tr>
       <td>${fmt(r.ts)}</td>
       <td class="num">${r.t1}</td>
       <td class="num">${r.t2}</td>
       <td class="num">${r.t3}</td>
       <td class="num">${f(r.S)}</td>
-      <td>${r.sleep || "—"}</td>
+      <td>${escHtml(r.sleep) || "—"}</td>
       <td class="num">${r.feel ? r.feel+"/5" : "—"}</td>
-      <td><span class="pill ${hi?'hi':'lo'}">${r.tier}</span>${pbMark}${r.veto?' <span class="pill lo">否决</span>':''}${r.hasBlock===false?' <span class="pill lo">无块</span>':''}</td>
+      <td><span class="pill ${hi?'hi':'lo'}">${escHtml(r.tier)}</span>${pbMark}${oldMark}${r.veto?' <span class="pill lo">否决</span>':''}${r.hasBlock===false?' <span class="pill lo">无块</span>':''}</td>
     </tr>`;
   }).join("");
 
@@ -872,7 +971,7 @@ $("#topSortBar").addEventListener("click", e=>{
 function renderTodayChip(){
   const d = new Date();
   const p = n => String(n).padStart(2,"0");
-  const days = baseline(false).totalDays;
+  const days = allRecordedDays();
   $("#today").textContent = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}　共 ${DB.history.length} 次（${days} 天）`;
 }
 
@@ -894,6 +993,15 @@ function trackKey(fn){
   window.addEventListener("keydown", fn);
   cleanups.push(()=>window.removeEventListener("keydown", fn));
 }
+function trackVisibilityAbort(){
+  const onVis = ()=>{
+    if(document.hidden && ST.running){
+      abortTest("检测到测试中途切离页面，为保证客观计时，本轮已自动中止，请重新开始。");
+    }
+  };
+  document.addEventListener("visibilitychange", onVis);
+  cleanups.push(()=>document.removeEventListener("visibilitychange", onVis));
+}
 function clearPhase(){
   while(cleanups.length){ try{ cleanups.pop()(); }catch(_){} }
   $("#stageBody").onclick = null;
@@ -912,7 +1020,7 @@ function hideStage(){
   $("#stageTimer").textContent = "";
 }
 
-function abortTest(){
+function abortTest(reason){
   if(!ST.running) return;
   hideStage();
   ST.running = false;
@@ -920,8 +1028,12 @@ function abortTest(){
   $("#startBtn").disabled = false;
   $("#startBtn").textContent = DB.history.length ? "再测一次" : "开始测试 · 约 3 分钟";
   refresh();
+  if(typeof reason === "string" && reason){
+    const meta = $("#tierMeta");
+    meta.innerHTML = `<div class="veto">${escHtml(reason)}</div>` + meta.innerHTML;
+  }
 }
-$("#abortBtn").addEventListener("click", abortTest);
+$("#abortBtn").addEventListener("click", ()=>abortTest());
 
 function waitReady(title, summaryHtml, btnLabel, onGo){
   clearPhase();
@@ -953,6 +1065,7 @@ function runT1(){
   function runTrial(){
     clearPhase();
     if(len > MAX_SAFE_LEN || len < 3){ finish(); return; }
+    trackVisibilityAbort();
     const digits = genDigits(len);
     const tryTag = falling
       ? (attempt === 0 ? "降位回测 · 第 1 次" : "降位回测 · 第 2 次")
@@ -994,6 +1107,7 @@ function runT1(){
 
   function showInput(digits, curLen){
     clearPhase();
+    trackVisibilityAbort();
     $("#stageBody").innerHTML = `
       <div class="hint" id="t1Hint">请在脑内<b>直接倒序</b>输入刚才的 ${curLen} 位数字（输入框已掩码防草稿，已输 <b id="t1Cnt">0</b> / ${curLen} 位）</div>
       <div class="input-row">
@@ -1061,6 +1175,7 @@ function runT1(){
 function runT2(){
   clearPhase();
   setTileActive(2);
+  trackVisibilityAbort();
   const shuffledSyms = shuffle(SYMBOLS);
   const map = shuffledSyms.map((s,i)=>({sym:s, digit:DIGITS[i]}));
   let correct = 0, wrong = 0, current = null;
@@ -1125,6 +1240,7 @@ function runT2(){
 function runT3(){
   clearPhase();
   setTileActive(3);
+  trackVisibilityAbort();
   let correct = 0, wrong = 0, word = null;
   const endAt = Date.now() + 45000;
 
@@ -1329,9 +1445,12 @@ $("#exportBtn").addEventListener("click", ()=>{
   a.download = `state-eval-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}.json`;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(url), 1000);
+  PREF.lastExportTs = Date.now();
+  savePref(PREF);
+  renderBackupTip();
 });
 
-// ============ 安全导入 ============
+// ============ 安全导入（白名单逐字段清洗，防脏数据与脚本注入） ============
 $("#importBtn").addEventListener("click", ()=>$("#importFile").click());
 $("#importFile").addEventListener("change", e=>{
   const f = e.target.files && e.target.files[0];
@@ -1341,13 +1460,7 @@ $("#importFile").addEventListener("change", e=>{
     try{
       const d = JSON.parse(String(reader.result));
       if(!d || !Array.isArray(d.history)) throw new Error("bad");
-      const valid = d.history.filter(r =>
-        r && typeof r.ts === "number" && isFinite(r.ts) &&
-        typeof r.t1 === "number" && isFinite(r.t1) &&
-        typeof r.t2 === "number" && isFinite(r.t2) &&
-        typeof r.t3 === "number" && isFinite(r.t3) &&
-        TIERS.includes(r.tier)
-      );
+      const valid = d.history.map(sanitizeRecord).filter(Boolean);
       if(!valid.length) throw new Error("empty");
 
       let nextHist;
