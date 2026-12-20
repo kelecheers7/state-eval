@@ -122,12 +122,12 @@
 
   .hint{text-align:center;color:var(--dim);font-size:13px;margin-bottom:14px;line-height:1.6}
   .input-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
-  input[type=text]{
+  input[type=text],input[type=password]{
     background:var(--panel-2);border:1px solid var(--line);border-radius:9px;
     color:var(--fg);font-size:22px;padding:10px 16px;text-align:center;
     letter-spacing:.28em;width:240px;font-variant-numeric:tabular-nums;
   }
-  input[type=text]:focus{outline:none;border-color:var(--amber)}
+  input[type=text]:focus,input[type=password]:focus{outline:none;border-color:var(--amber)}
 
   /* symbol map */
   .symmap{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-bottom:14px}
@@ -222,7 +222,7 @@
 <div class="wrap">
 
   <header>
-    <h1>状态评价表<small>精 · 三题客观打分 · v2.1</small></h1>
+    <h1>状态评价表<small>精 · 三题客观打分 · v2.1.1</small></h1>
     <div class="date" id="today"></div>
   </header>
 
@@ -312,7 +312,7 @@
       <b>取值规则</b>　r<sub>i</sub> = 今日分 ÷ 基线中位数；S = 三项 r 的中位数。
       S ≥ 1.00 高｜0.85–1.00 中｜0.70–0.85 低｜&lt; 0.70 极低。
       任一 r &lt; 0.6 降一档（崩溃否决）。
-      <br><b>基线（按天去重）</b>　取最近 10 个不同自然日的每日末次记录算中位数，第 6 天起启用；前 5 天用绝对阈值粗判（T1 &lt;4/4/5/≥6；T2 净分 &lt;12/18/≥26；T3 净分 &lt;25/40/≥55）。
+      <br><b>基线（按天去重）</b>　取最近 10 个不同自然日的每日末次记录算中位数，第 6 天起启用；前 5 天用绝对阈值粗判（T1 &lt;4/4/5/≥6；T2 净分 &lt;12/18/≥26；T3 净分 &lt;16/26/≥38）。
       <br><b>硬条件与校准</b>　无 ≥90 分钟连续块最高封顶「中」；结尾「体感精力（1–5）」不参与算分，仅供两周后反验客观打分与真实手感的贴合度。
     </div>
   </div>
@@ -345,7 +345,7 @@ const TIER_DESC = {
 const ABS = {
   t1: [4, 5, 6],     // <4 极低, 4 低, 5 中, >=6 高
   t2: [12, 18, 26],  // <12 极低, 12-17 低, 18-25 中, >=26 高（随机映射 45s 净分校准版）
-  t3: [25, 40, 55]   // <25 极低, 25-39 低, 40-54 中, >=55 高（去色按钮 75% 冲突 45s 净分）
+  t3: [16, 26, 38]   // <16 极低, 16-25 低, 26-37 中, >=38 高（去色按钮 75% 冲突 45s 净分校准版）
 };
 
 const SYMBOLS = ["λ","π","Ω","Δ","Ψ","Φ","Σ","Θ","Ξ"];
@@ -906,20 +906,27 @@ function runT1(){
   function showInput(digits, curLen){
     clearPhase();
     $("#stageBody").innerHTML = `
-      <div class="hint" id="t1Hint">倒序输入刚才的 ${curLen} 位数字，按回车或点「提交」</div>
+      <div class="hint" id="t1Hint">请在脑内<b>直接倒序</b>输入刚才的 ${curLen} 位数字（输入框已掩码防草稿，已输 <b id="t1Cnt">0</b> / ${curLen} 位）</div>
       <div class="input-row">
-        <input type="text" id="ansInput" autocomplete="off" inputmode="numeric" maxlength="28" placeholder="倒序输入">
+        <input type="password" id="ansInput" autocomplete="new-password" inputmode="numeric" maxlength="28" placeholder="••••">
         <button class="btn btn-primary" id="ansBtn" type="button">提交</button>
       </div>`;
     const inp = $("#ansInput");
     const btn = $("#ansBtn");
     inp.addEventListener("paste", e=>e.preventDefault());
+    inp.addEventListener("drop", e=>e.preventDefault());
+    inp.addEventListener("input", ()=>{
+      const cleaned = inp.value.replace(/\D+/g, "");
+      if(inp.value !== cleaned) inp.value = cleaned;
+      const c = $("#t1Cnt");
+      if(c) c.textContent = cleaned.length;
+    });
     let submitted = false;
 
     const submit = ()=>{
       if(submitted) return;
-      const val = inp.value.replace(/\s+/g, "");
-      if(!val){ $("#t1Hint").textContent = "请先输入倒序数字再提交"; inp.focus(); return; }
+      const val = inp.value.replace(/\D+/g, "");
+      if(!val){ $("#t1Hint").innerHTML = `请先在脑内倒序输入数字再提交（已输 <b id="t1Cnt">0</b> / ${curLen} 位）`; inp.focus(); return; }
       submitted = true;
       const want = digits.split("").reverse().join("");
       if(val === want){
