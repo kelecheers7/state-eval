@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>状态评价表 · 3 分钟脑力自测</title>
-<meta name="description" content="三分钟三道题：数字倒背、随机符号替换、字色干扰。客观测量今天的大脑状态，四档打分，带趋势图、睡眠归因与 JSON 导出/导入。测试记录仅存在本机浏览器。">
+<meta name="description" content="三分钟三道题：无上限逐位数字倒背、随机符号替换、去色按钮字色干扰。客观测量今天的大脑状态，带起跳难度选择、个人 PB、体感校准与趋势图。测试记录仅存在本机浏览器。">
 <meta property="og:title" content="状态评价表 · 3 分钟脑力自测">
 <meta property="og:description" content="三分钟三道题，量一量你今天的大脑状态。">
 <meta name="theme-color" content="#0b0b0d">
@@ -44,17 +44,35 @@
   /* ---------- tier badge ---------- */
   .tier-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
   .tier-badge{
-    display:flex;align-items:baseline;gap:10px;
+    display:flex;align-items:baseline;gap:10px;position:relative;
     padding:14px 22px;border-radius:12px;
     background:linear-gradient(180deg,#221a0c,#161309);
     border:1px solid var(--amber-dim);
   }
   .tier-badge .lvl{font-size:34px;font-weight:700;color:var(--amber);letter-spacing:.04em;line-height:1}
   .tier-badge .cap{font-size:12px;color:var(--dim);letter-spacing:.14em;text-transform:uppercase}
+  .pb-tag{
+    display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;
+    background:linear-gradient(90deg,#f0a020,#ffd27d);color:#140f04;
+    font-size:11px;font-weight:750;letter-spacing:.06em;vertical-align:middle;
+  }
   .tier-meta{font-size:13px;color:var(--dim);line-height:1.85;flex:1;min-width:220px}
   .tier-meta b{color:var(--fg);font-weight:600}
   .tier-meta .veto{color:var(--bad)}
   .tier-meta .warn{color:var(--amber)}
+
+  /* ---------- start controls & T1 difficulty ---------- */
+  .ctrl-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    margin-top:14px;padding-top:14px;border-top:1px solid var(--line);
+  }
+  .diff-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:var(--dim)}
+  .diff-btn{
+    padding:5px 10px;border-radius:8px;border:1px solid var(--line);
+    background:var(--panel-2);font-size:12px;color:var(--dim);transition:.12s;
+  }
+  .diff-btn:hover{border-color:#3a3a44;color:var(--fg)}
+  .diff-btn.sel{border-color:var(--amber);color:var(--amber);background:#221a0c;font-weight:600}
 
   /* ---------- buttons ---------- */
   button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;touch-action:manipulation}
@@ -83,6 +101,7 @@
   .tile .sub{font-size:12px;color:var(--faint);line-height:1.55}
   .tile .score{margin-top:10px;font-size:26px;font-weight:700;color:var(--amber)}
   .tile .score span{font-size:12px;color:var(--dim);font-weight:400;margin-left:4px}
+  .tile .norm{font-size:11.5px;color:var(--dim);margin-top:4px}
 
   /* ---------- stage ---------- */
   #stage{margin-top:14px;display:none}
@@ -96,7 +115,7 @@
     font-size:58px;font-weight:750;text-align:center;
     padding:26px 0 16px;user-select:none;line-height:1.1;min-height:106px;
   }
-  .dots{display:flex;gap:7px;justify-content:center;margin-bottom:14px}
+  .dots{display:flex;gap:7px;justify-content:center;margin-bottom:14px;flex-wrap:wrap}
   .dots i{width:8px;height:8px;border-radius:50%;background:var(--line);display:block;transition:.15s}
   .dots i.on{background:var(--amber);transform:scale(1.25)}
   .dots i.past{background:var(--amber-dim)}
@@ -106,7 +125,7 @@
   input[type=text]{
     background:var(--panel-2);border:1px solid var(--line);border-radius:9px;
     color:var(--fg);font-size:22px;padding:10px 16px;text-align:center;
-    letter-spacing:.28em;width:220px;font-variant-numeric:tabular-nums;
+    letter-spacing:.28em;width:240px;font-variant-numeric:tabular-nums;
   }
   input[type=text]:focus{outline:none;border-color:var(--amber)}
 
@@ -136,7 +155,7 @@
   .nk:hover{border-color:#3a3a44;background:#222228}
   .nk:active{background:var(--amber);color:#140f04}
 
-  /* stroop */
+  /* stroop (neutral color-stripped buttons for true inhibition) */
   .stroop-word{
     font-size:74px;font-weight:800;text-align:center;padding:20px 0;user-select:none;line-height:1.05;
     border-radius:10px;border:1px solid transparent;transition:border-color .12s;margin-bottom:14px;
@@ -147,12 +166,25 @@
   @media(max-width:440px){.swatches{grid-template-columns:repeat(2,1fr)}}
   .sw{
     padding:12px 0;border-radius:10px;border:1px solid var(--line);
-    background:var(--panel-2);text-align:center;font-size:15px;font-weight:600;transition:.1s;
+    background:var(--panel-2);text-align:center;font-size:15px;font-weight:600;color:var(--fg);transition:.1s;
   }
-  .sw:hover{border-color:#3a3a44;background:#222228}
-  .sw:active{transform:scale(.97)}
+  .sw:hover{border-color:#444452;background:#222228}
+  .sw:active{transform:scale(.97);border-color:var(--amber)}
   .sw kbd{display:block;font-size:10px;color:var(--faint);margin-top:3px;font-family:inherit;font-weight:400}
   @media(hover:none){.sw kbd{display:none}}
+
+  /* ---------- PB panel ---------- */
+  .pb-strip{
+    display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0 14px;
+  }
+  @media(max-width:640px){.pb-strip{grid-template-columns:repeat(2,1fr)}}
+  .pb-cell{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+  }
+  .pb-cell .k{font-size:11px;color:var(--faint);letter-spacing:.04em}
+  .pb-cell .v{font-size:19px;font-weight:700;color:var(--fg);margin-top:2px}
+  .pb-cell .v b{color:var(--amber)}
+  .pb-cell .s{font-size:11px;color:var(--dim);margin-top:2px}
 
   /* ---------- history & chart ---------- */
   .hist-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
@@ -164,7 +196,7 @@
   .chart-wrap svg{width:100%;height:96px;display:block;overflow:visible}
 
   .table-wrap{overflow-x:auto}
-  table{width:100%;border-collapse:collapse;font-size:13px;min-width:460px}
+  table{width:100%;border-collapse:collapse;font-size:13px;min-width:520px}
   th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line)}
   th{color:var(--faint);font-weight:500;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase}
   td:first-child,th:first-child{text-align:left}
@@ -176,7 +208,7 @@
 
   .note{font-size:12.5px;color:var(--faint);line-height:1.75;margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
   .note b{color:var(--dim)}
-  .row-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;justify-content:center}
+  .row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:center}
   .flash{animation:flash .38s}
   @keyframes flash{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 
@@ -190,18 +222,18 @@
 <div class="wrap">
 
   <header>
-    <h1>状态评价表<small>精 · 三题客观打分 · v2</small></h1>
+    <h1>状态评价表<small>精 · 三题客观打分 · v2.1</small></h1>
     <div class="date" id="today"></div>
   </header>
 
   <!-- 说明 -->
   <div class="card intro">
     <p>三分钟，三道小题，客观测量你今天的大脑状态，用来决定适合做什么难度的事。</p>
-    <p>T1 逐位数字倒背（工作记忆，每长度 2 次机会）· T2 随机符号替换（加工速度，45 秒净分）· T3 字色干扰（抑制控制，75% 冲突，45 秒净分）。</p>
-    <p>测试分数与历史记录<b>仅存在本机浏览器，不上传</b>；在线版仅做无 Cookie 的匿名访问与完成次数统计。</p>
+    <p>T1 无上限逐位数字倒背（工作记忆，支持起跳难度与失败回退）· T2 随机符号替换（加工速度，45 秒净分）· T3 去色按钮字色干扰（抑制控制，75% 冲突，45 秒净分）。</p>
+    <p>测试分数与历史记录<b>仅存在本机浏览器，不上传</b>；每个访客天然拥有独立个人基线与自适应起跳，无需登录。在线版仅做无 Cookie 的匿名访问与完成次数统计。</p>
   </div>
 
-  <!-- 今日结果 -->
+  <!-- 今日结果与起跳控制 -->
   <div class="card" id="resultCard">
     <div class="tier-row">
       <div class="tier-badge">
@@ -215,24 +247,37 @@
         <button class="btn btn-primary" id="startBtn" type="button">开始测试 · 约 3 分钟</button>
       </div>
     </div>
+    <div class="ctrl-bar">
+      <div class="diff-group" id="diffGroup">
+        <span>T1 起跳难度：</span>
+        <button class="diff-btn" type="button" data-mode="auto" id="diffAuto">自动（4位起）</button>
+        <button class="diff-btn" type="button" data-mode="3">入门（3位起）</button>
+        <button class="diff-btn" type="button" data-mode="4">标准（4位起）</button>
+        <button class="diff-btn" type="button" data-mode="6">高阶（6位起）</button>
+      </div>
+      <div style="font-size:11.5px;color:var(--faint)">大众倒背常模：4–5位常规 · 6–7位优秀 · ≥8位前5%（首轮失手自动降位回测）</div>
+    </div>
   </div>
 
   <!-- 三个测试得分 -->
   <div class="tests">
     <div class="tile" id="tile1">
       <h3>T1 · 工作记忆</h3>
-      <div class="sub">逐位数字倒背，每长度 2 次机会，取最长全对</div>
+      <div class="sub">无上限逐位倒背，每长度 2 次机会，取最长全对</div>
       <div class="score" id="s1">—<span>位</span></div>
+      <div class="norm" id="n1"></div>
     </div>
     <div class="tile" id="tile2">
       <h3>T2 · 加工速度</h3>
       <div class="sub">每次随机符号映射，45 秒净分（对−错）</div>
       <div class="score" id="s2">—<span>分</span></div>
+      <div class="norm" id="n2"></div>
     </div>
     <div class="tile" id="tile3">
       <h3>T3 · 抑制控制</h3>
-      <div class="sub">字色干扰（75% 冲突）：忽略字义选颜色，45 秒净分</div>
+      <div class="sub">去色按钮字色干扰（75% 冲突），45 秒净分</div>
       <div class="score" id="s3">—<span>分</span></div>
+      <div class="norm" id="n3"></div>
     </div>
   </div>
 
@@ -248,10 +293,10 @@
     <div id="stageBody"></div>
   </div>
 
-  <!-- 历史 -->
+  <!-- 个人最佳 PB & 历史 -->
   <div class="card">
     <div class="hist-head">
-      <h2 style="font-size:15px;font-weight:600">历史记录</h2>
+      <h2 style="font-size:15px;font-weight:600">个人最佳（PB）与历史记录</h2>
       <div class="hist-actions">
         <button class="btn" id="copyBtn" type="button">复制结果</button>
         <button class="btn" id="exportBtn" type="button">导出 JSON</button>
@@ -260,14 +305,15 @@
         <input type="file" id="importFile" accept=".json,application/json" hidden>
       </div>
     </div>
+    <div id="pbBox"></div>
     <div id="chartBox"></div>
     <div class="table-wrap" id="historyBox"></div>
     <div class="note">
       <b>取值规则</b>　r<sub>i</sub> = 今日分 ÷ 基线中位数；S = 三项 r 的中位数。
       S ≥ 1.00 高｜0.85–1.00 中｜0.70–0.85 低｜&lt; 0.70 极低。
       任一 r &lt; 0.6 降一档（崩溃否决）。
-      <br><b>基线（按天去重）</b>　取最近 10 个不同自然日的每日末次记录算中位数，第 6 天起启用（防单日反复刷榜污染）；前 5 天用绝对阈值粗判（T1 &lt;4/4/5/≥6；T2 净分 &lt;16/24/≥34；T3 净分 &lt;25/40/≥55）。
-      <br><b>硬条件</b>　当天没有 ≥90 分钟连续不被打断的时间块，最高只给「中」。
+      <br><b>基线（按天去重）</b>　取最近 10 个不同自然日的每日末次记录算中位数，第 6 天起启用；前 5 天用绝对阈值粗判（T1 &lt;4/4/5/≥6；T2 净分 &lt;12/18/≥26；T3 净分 &lt;25/40/≥55）。
+      <br><b>硬条件与校准</b>　无 ≥90 分钟连续块最高封顶「中」；结尾「体感精力（1–5）」不参与算分，仅供两周后反验客观打分与真实手感的贴合度。
     </div>
   </div>
 
@@ -285,6 +331,7 @@
 
 // ============ 常量 ============
 const KEY = "state-eval-v1";
+const PREF_KEY = "state-eval-pref-v1";
 const TIERS = ["极低","低","中","高"];
 const TIER_ENERGY = {"极低":"精极低","低":"精低","中":"精中","高":"精高"};
 const TIER_DESC = {
@@ -296,9 +343,9 @@ const TIER_DESC = {
 
 // 前 5 天冷启动绝对阈值：v < t[0] 极低, < t[1] 低, < t[2] 中, >= t[2] 高
 const ABS = {
-  t1: [4, 5, 6],     // <4 极低, 4 低, 5 中, >=6 高（最长全对位长度）
-  t2: [16, 24, 34],  // <16 极低, 16-23 低, 24-33 中, >=34 高（随机映射 45s 净分）
-  t3: [25, 40, 55]   // <25 极低, 25-39 低, 40-54 中, >=55 高（75%冲突 45s 净分）
+  t1: [4, 5, 6],     // <4 极低, 4 低, 5 中, >=6 高
+  t2: [12, 18, 26],  // <12 极低, 12-17 低, 18-25 中, >=26 高（随机映射 45s 净分校准版）
+  t3: [25, 40, 55]   // <25 极低, 25-39 低, 40-54 中, >=55 高（去色按钮 75% 冲突 45s 净分）
 };
 
 const SYMBOLS = ["λ","π","Ω","Δ","Ψ","Φ","Σ","Θ","Ξ"];
@@ -320,7 +367,15 @@ function load(){
 function save(db){
   try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){}
 }
+function loadPref(){
+  try{ return JSON.parse(localStorage.getItem(PREF_KEY)) || {t1Mode:"auto"}; }
+  catch(e){ return {t1Mode:"auto"}; }
+}
+function savePref(p){
+  try{ localStorage.setItem(PREF_KEY, JSON.stringify(p)); }catch(e){}
+}
 let DB = load();
+let PREF = loadPref();
 
 // ============ 工具 ============
 const $ = s => document.querySelector(s);
@@ -374,6 +429,13 @@ function dropTier(t){
 function capTier(t, cap){
   return tierIndex(t) > tierIndex(cap) ? cap : t;
 }
+function t1NormLabel(v){
+  if(typeof v !== "number" || !isFinite(v)) return "";
+  if(v >= 8) return "常模参考：前 5%（极佳）";
+  if(v >= 6) return "常模参考：优秀水平";
+  if(v >= 4) return "常模参考：大众常规";
+  return "常模参考：偏低 / 疲劳区间";
+}
 
 // 生成防作弊/防白送数字串：无相邻同数字、无3连顺/倒顺
 function genDigits(len){
@@ -395,7 +457,7 @@ function genDigits(len){
   return out.join("");
 }
 
-// ============ 基线（按自然日去重，取最近 10 天每日末次记录） ============
+// ============ 基线 & 连续天数 & PB ============
 function baseline(excludeToday){
   const byDay = new Map();
   const today = dayKey(Date.now());
@@ -403,20 +465,132 @@ function baseline(excludeToday){
     if(!r || typeof r.ts !== "number") continue;
     const dk = dayKey(r.ts);
     if(excludeToday && dk === today) continue;
-    byDay.set(dk, r); // 同日保留最后一条
+    byDay.set(dk, r);
   }
   const days = Array.from(byDay.values()).slice(-10);
   return {
     n: days.length,
+    totalDays: byDay.size,
+    hasToday: byDay.has(today),
     t1: median(days.map(r=>r.t1)),
     t2: median(days.map(r=>r.t2)),
     t3: median(days.map(r=>r.t3))
   };
 }
 
-// ============ 合成 ============
-function compose(t1, t2, t3, hasBlock, sleep){
+function calcStreak(){
+  const daySet = new Set(DB.history.filter(r=>r && typeof r.ts==="number").map(r=>dayKey(r.ts)));
+  if(!daySet.size) return 0;
+  let streak = 0;
+  const d = new Date();
+  if(!daySet.has(dayKey(d.getTime()))){
+    d.setDate(d.getDate() - 1);
+    if(!daySet.has(dayKey(d.getTime()))) return 0;
+  }
+  while(daySet.has(dayKey(d.getTime()))){
+    streak++;
+    d.setDate(d.getDate() - 1);
+  }
+  return streak;
+}
+
+function getPersonalBest(hist){
+  const arr = hist || DB.history;
+  if(!arr.length) return null;
+  let b1 = -Infinity, b2 = -Infinity, b3 = -Infinity;
+  for(const r of arr){
+    if(typeof r.t1 === "number" && r.t1 > b1) b1 = r.t1;
+    if(typeof r.t2 === "number" && r.t2 > b2) b2 = r.t2;
+    if(typeof r.t3 === "number" && r.t3 > b3) b3 = r.t3;
+  }
+  return {t1: isFinite(b1)?b1:0, t2: isFinite(b2)?b2:0, t3: isFinite(b3)?b3:0};
+}
+
+function getAutoStartLen(){
   const base = baseline(false);
+  if(base.n >= 1 && isFinite(base.t1) && base.t1 >= 5){
+    return Math.max(3, Math.min(8, Math.floor(base.t1) - 2));
+  }
+  return 4;
+}
+
+function getT1StartLen(){
+  if(PREF.t1Mode === "3") return 3;
+  if(PREF.t1Mode === "4") return 4;
+  if(PREF.t1Mode === "6") return 6;
+  return getAutoStartLen();
+}
+
+// ============ 克制黑金微粒子礼花（无依赖 Canvas） ============
+function fireGoldBurst(){
+  try{
+    if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const c = document.createElement("canvas");
+    c.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999";
+    document.body.appendChild(c);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth, H = window.innerHeight;
+    c.width = W * dpr; c.height = H * dpr;
+    const ctx = c.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    const palette = ["#f0a020","#ffd27d","#fff3d6","#d48814"];
+    const parts = [];
+    const origins = [
+      {x: W * 0.28, y: H * 0.28},
+      {x: W * 0.72, y: H * 0.26},
+      {x: W * 0.50, y: H * 0.20}
+    ];
+    origins.forEach((o, oi)=>{
+      const cnt = oi === 2 ? 32 : 24;
+      for(let i=0;i<cnt;i++){
+        const ang = (Math.PI * 2 * i) / cnt + (Math.random() - 0.5) * 0.25;
+        const spd = 1.8 + Math.random() * 4.2;
+        parts.push({
+          x: o.x, y: o.y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.2,
+          r: 1.5 + Math.random() * 2.2,
+          col: palette[rnd(palette.length)],
+          alpha: 1,
+          delay: oi * 140
+        });
+      }
+    });
+
+    const t0 = performance.now();
+    function frame(now){
+      const elapsed = now - t0;
+      ctx.clearRect(0, 0, W, H);
+      let alive = false;
+      for(const p of parts){
+        if(elapsed < p.delay){ alive = true; continue; }
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.085;
+        p.vx *= 0.985;
+        p.alpha -= 0.015;
+        if(p.alpha > 0.02){
+          alive = true;
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.fillStyle = p.col;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      if(alive && elapsed < 2200) requestAnimationFrame(frame);
+      else c.remove();
+    }
+    requestAnimationFrame(frame);
+  }catch(_){}
+}
+
+// ============ 合成 ============
+function compose(t1, t2, t3, hasBlock, sleep, feel){
+  const base = baseline(false);
+  const prevPB = getPersonalBest(DB.history);
   const validBase = base.n >= 5 &&
     isFinite(base.t1) && base.t1 > 0 &&
     isFinite(base.t2) && base.t2 > 0 &&
@@ -431,7 +605,6 @@ function compose(t1, t2, t3, hasBlock, sleep){
     S = median([r1, r2, r3]);
     tier = tierFromS(S);
     if(r1 < 0.6 || r2 < 0.6 || r3 < 0.6){ veto = true; tier = dropTier(tier); }
-    // 防「温水煮青蛙」提示：若基线本身有 >=2 项低于冷启动「低」档，提醒参考绝对分
     const lowCnt = (base.t1 < ABS.t1[1] ? 1 : 0) + (base.t2 < ABS.t2[1] ? 1 : 0) + (base.t3 < ABS.t3[1] ? 1 : 0);
     if(lowCnt >= 2) lowBaseWarn = true;
   } else {
@@ -442,11 +615,24 @@ function compose(t1, t2, t3, hasBlock, sleep){
 
   if(!hasBlock) tier = capTier(tier, "中");
 
+  const newPB = [];
+  if(prevPB){
+    if(t1 > prevPB.t1) newPB.push("T1");
+    if(t2 > prevPB.t2) newPB.push("T2");
+    if(t3 > prevPB.t3) newPB.push("T3");
+  }
+  const daysAfter = base.hasToday ? base.totalDays : base.totalDays + 1;
+
   return {
     t1, t2, t3, r1, r2, r3, S, tier, veto,
-    useRatio: validBase, hasBlock, sleep: sleep || "",
+    useRatio: validBase, hasBlock,
+    sleep: sleep || "",
+    feel: feel || null,
+    newPB,
     lowBaseWarn,
-    baseN: base.n, base: {t1: base.t1, t2: base.t2, t3: base.t3}
+    baseN: base.n,
+    daysAfter,
+    base: {t1: base.t1, t2: base.t2, t3: base.t3}
   };
 }
 
@@ -455,6 +641,14 @@ function setTileActive(n){
   [1,2,3].forEach(i=>{
     const el = $("#tile"+i);
     if(el) el.classList.toggle("active", i === n);
+  });
+}
+
+function renderDiffButtons(){
+  const autoLen = getAutoStartLen();
+  $("#diffAuto").textContent = `自动（${autoLen}位起）`;
+  document.querySelectorAll("#diffGroup .diff-btn").forEach(b=>{
+    b.classList.toggle("sel", b.dataset.mode === PREF.t1Mode);
   });
 }
 
@@ -467,13 +661,18 @@ function renderResult(rec){
     $("#s1").innerHTML = '—<span>位</span>';
     $("#s2").innerHTML = '—<span>分</span>';
     $("#s3").innerHTML = '—<span>分</span>';
+    $("#n1").textContent = "";
+    $("#n2").textContent = "";
+    $("#n3").textContent = "";
     ["#tile1","#tile2","#tile3"].forEach(s=>$(s).classList.remove("done","active"));
     return;
   }
   el.textContent = rec.tier;
 
   const lines = [];
-  lines.push(`<div>${TIER_DESC[rec.tier] || ""}</div>`);
+  const pbHtml = (rec.newPB && rec.newPB.length)
+    ? ` <span class="pb-tag">NEW PB · ${rec.newPB.join("/")}</span>` : "";
+  lines.push(`<div>${TIER_DESC[rec.tier] || ""}${pbHtml}</div>`);
 
   if(rec.useRatio && isFinite(rec.S)){
     const f = x => (x==null||!isFinite(x)) ? "—" : x.toFixed(2);
@@ -481,9 +680,13 @@ function renderResult(rec){
                (rec.veto ? `　<span class="veto">崩溃否决已触发</span>` : "") + `</div>`);
     lines.push(`<div>基线（最近 ${rec.baseN} 天中位数）：<span class="num">${f(rec.base.t1)} 位 / ${f(rec.base.t2)} 分 / ${f(rec.base.t3)} 分</span></div>`);
   } else {
-    lines.push(`<div>冷启动阶段（已有 ${rec.baseN || 0}/5 天基线），按绝对阈值粗判。</div>`);
+    const shownDays = rec.daysAfter || Math.max(1, baseline(false).totalDays);
+    lines.push(`<div>冷启动阶段（已累计 <b>${Math.min(shownDays,5)}/5</b> 天，第 6 天起启用个人相对基线），本次按绝对阈值粗判。</div>`);
   }
-  if(rec.sleep) lines.push(`<div>昨晚睡眠：<b>${rec.sleep}</b></div>`);
+  const ctxParts = [];
+  if(rec.sleep) ctxParts.push(`昨晚睡眠：<b>${rec.sleep}</b>`);
+  if(rec.feel) ctxParts.push(`体感精力：<b>${rec.feel}/5</b>`);
+  if(ctxParts.length) lines.push(`<div>${ctxParts.join("　｜　")}</div>`);
   if(!rec.hasBlock) lines.push(`<div class="veto">无 ≥90 分钟连续块，已封顶「中」</div>`);
   if(rec.lowBaseWarn) lines.push(`<div class="warn">提示：近期基线整体偏低，若持续熬夜请结合绝对分判断，谨防相对分虚高。</div>`);
 
@@ -491,7 +694,23 @@ function renderResult(rec){
   $("#s1").innerHTML = `${rec.t1}<span>位</span>`;
   $("#s2").innerHTML = `${rec.t2}<span>分</span>`;
   $("#s3").innerHTML = `${rec.t3}<span>分</span>`;
+  $("#n1").textContent = t1NormLabel(rec.t1);
+  $("#n2").textContent = `冷启动单科：${tierFromAbs("t2", rec.t2)}`;
+  $("#n3").textContent = `冷启动单科：${tierFromAbs("t3", rec.t3)}`;
   ["#tile1","#tile2","#tile3"].forEach(s=>{ $(s).classList.remove("active"); $(s).classList.add("done"); });
+}
+
+function renderPB(){
+  const box = $("#pbBox");
+  const pb = getPersonalBest(DB.history);
+  if(!pb){ box.innerHTML = ""; return; }
+  const streak = calcStreak();
+  box.innerHTML = `<div class="pb-strip">
+    <div class="pb-cell"><div class="k">T1 最高倒背</div><div class="v num"><b>${pb.t1}</b> 位</div><div class="s">${t1NormLabel(pb.t1).replace("常模参考：","")}</div></div>
+    <div class="pb-cell"><div class="k">T2 最高净分</div><div class="v num"><b>${pb.t2}</b> 分</div><div class="s">随机符号替换 45s</div></div>
+    <div class="pb-cell"><div class="k">T3 最高净分</div><div class="v num"><b>${pb.t3}</b> 分</div><div class="s">去色字色干扰 45s</div></div>
+    <div class="pb-cell"><div class="k">连续记录</div><div class="v num"><b>${streak}</b> 天</div><div class="s">共 ${baseline(false).totalDays} 天 / ${DB.history.length} 次</div></div>
+  </div>`;
 }
 
 function renderChart(){
@@ -502,10 +721,7 @@ function renderChart(){
   const W = 760, H = 86, padL = 34, padR = 14, padT = 10, padB = 18;
   const cw = W - padL - padR, ch = H - padT - padB;
   const xAt = i => padL + (pts.length === 1 ? cw/2 : (i / (pts.length - 1)) * cw);
-  const yAt = tier => {
-    const idx = Math.max(0, tierIndex(tier));
-    return padT + ch - (idx / 3) * ch;
-  };
+  const yAt = tier => padT + ch - (Math.max(0, tierIndex(tier)) / 3) * ch;
 
   const grid = TIERS.map((name, i)=>{
     const y = padT + ch - (i/3)*ch;
@@ -519,7 +735,8 @@ function renderChart(){
     const col = (r.tier === "高" || r.tier === "中") ? "#f0a020" : "#8b8a92";
     const d = new Date(r.ts);
     const lbl = `${d.getMonth()+1}/${d.getDate()}`;
-    const tip = `${fmt(r.ts)}｜${r.tier}｜T1:${r.t1} T2:${r.t2} T3:${r.t3}${r.sleep ? "｜睡"+r.sleep : ""}`;
+    const tip = `${fmt(r.ts)}｜${r.tier}｜T1:${r.t1} T2:${r.t2} T3:${r.t3}` +
+                (r.sleep ? `｜睡${r.sleep}` : "") + (r.feel ? `｜体感${r.feel}/5` : "");
     const showX = (i === 0 || i === pts.length-1 || i % Math.ceil(pts.length/6) === 0);
     return `<circle cx="${x}" cy="${y}" r="3.8" fill="${col}" stroke="#151519" stroke-width="1.5"><title>${tip}</title></circle>` +
            (showX ? `<text x="${x}" y="${H-3}" text-anchor="middle" fill="#5d5c66" font-size="9.5">${lbl}</text>` : "");
@@ -536,6 +753,7 @@ function renderChart(){
 }
 
 function renderHistory(){
+  renderPB();
   renderChart();
   const box = $("#historyBox");
   const h = DB.history.slice(-20).reverse();
@@ -544,6 +762,7 @@ function renderHistory(){
   const rows = h.map(r=>{
     const f = x => (x==null||!isFinite(x)) ? "—" : x.toFixed(2);
     const hi = r.tier === "高" || r.tier === "中";
+    const pbMark = (r.newPB && r.newPB.length) ? ' <span class="pill hi">PB</span>' : '';
     return `<tr>
       <td>${fmt(r.ts)}</td>
       <td class="num">${r.t1}</td>
@@ -551,19 +770,20 @@ function renderHistory(){
       <td class="num">${r.t3}</td>
       <td class="num">${f(r.S)}</td>
       <td>${r.sleep || "—"}</td>
-      <td><span class="pill ${hi?'hi':'lo'}">${r.tier}</span>${r.veto?' <span class="pill lo">否决</span>':''}${r.hasBlock===false?' <span class="pill lo">无块</span>':''}</td>
+      <td class="num">${r.feel ? r.feel+"/5" : "—"}</td>
+      <td><span class="pill ${hi?'hi':'lo'}">${r.tier}</span>${pbMark}${r.veto?' <span class="pill lo">否决</span>':''}${r.hasBlock===false?' <span class="pill lo">无块</span>':''}</td>
     </tr>`;
   }).join("");
 
   box.innerHTML = `<table>
-    <thead><tr><th>时间</th><th>T1</th><th>T2</th><th>T3</th><th>S</th><th>睡眠</th><th>档位</th></tr></thead>
+    <thead><tr><th>时间</th><th>T1</th><th>T2</th><th>T3</th><th>S</th><th>睡眠</th><th>体感</th><th>档位</th></tr></thead>
     <tbody>${rows}</tbody></table>`;
 }
 
 function renderTodayChip(){
   const d = new Date();
   const p = n => String(n).padStart(2,"0");
-  const days = baseline(false).n;
+  const days = baseline(false).totalDays;
   $("#today").textContent = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}　共 ${DB.history.length} 次（${days} 天）`;
 }
 
@@ -614,7 +834,6 @@ function abortTest(){
 }
 $("#abortBtn").addEventListener("click", abortTest);
 
-// 题间过渡缓冲页（防止 0 秒抢跑切手势丢分）
 function waitReady(title, summaryHtml, btnLabel, onGo){
   clearPhase();
   showStage(title, "准备");
@@ -635,32 +854,31 @@ function waitReady(title, summaryHtml, btnLabel, onGo){
   });
 }
 
-// ---------- T1 逐位数字倒背（每长度 2 次机会） ----------
+// ---------- T1 无上限逐位数字倒背（自适应起跳 + 首轮失败自动降位回测） ----------
 function runT1(){
   setTileActive(1);
-  const lengths = [4, 5, 6, 7, 8, 9];
-  let lenIdx = 0, attempt = 0, best = 0;
+  const startLen = getT1StartLen();
+  const MAX_SAFE_LEN = 24;
+  let len = startLen, attempt = 0, best = 0, falling = false;
 
   function runTrial(){
     clearPhase();
-    if(lenIdx >= lengths.length){ finish(); return; }
-    const len = lengths[lenIdx];
+    if(len > MAX_SAFE_LEN || len < 3){ finish(); return; }
     const digits = genDigits(len);
-    const tryTag = attempt === 0 ? "第 1 次" : "第 2 次（补考）";
-    showStage("T1 · 工作记忆（逐位数字倒背）", `长度 ${len} 位 · ${tryTag}`);
+    const tryTag = falling
+      ? (attempt === 0 ? "降位回测 · 第 1 次" : "降位回测 · 第 2 次")
+      : (attempt === 0 ? "第 1 次" : "第 2 次（补考）");
+    showStage("T1 · 工作记忆（无上限逐位倒背）", `长度 ${len} 位 · ${tryTag}`);
 
     const dotsHtml = Array.from({length:len}, (_,i)=>`<i id="d${i}"></i>`).join("");
     $("#stageBody").innerHTML = `
       <div class="prompt num" id="showDigit">·</div>
       <div class="dots">${dotsHtml}</div>
-      <div class="hint">每秒闪现 1 位数字，记住全部 ${len} 位后<b>倒着</b>打出来</div>`;
+      <div class="hint">每秒闪现 1 位数字，记住全部 ${len} 位后<b>倒着</b>打出来（本次从 ${startLen} 位起跳）</div>`;
 
     let pos = 0;
     function flashNext(){
-      if(pos >= len){
-        showInput(digits, len);
-        return;
-      }
+      if(pos >= len){ showInput(digits, len); return; }
       const el = $("#showDigit");
       el.textContent = digits[pos];
       el.classList.remove("flash");
@@ -685,12 +903,12 @@ function runT1(){
     trackTimeout(flashNext, 450);
   }
 
-  function showInput(digits, len){
+  function showInput(digits, curLen){
     clearPhase();
     $("#stageBody").innerHTML = `
-      <div class="hint" id="t1Hint">倒序输入刚才的 ${len} 位数字，按回车或点「提交」</div>
+      <div class="hint" id="t1Hint">倒序输入刚才的 ${curLen} 位数字，按回车或点「提交」</div>
       <div class="input-row">
-        <input type="text" id="ansInput" autocomplete="off" inputmode="numeric" maxlength="12" placeholder="倒序输入">
+        <input type="text" id="ansInput" autocomplete="off" inputmode="numeric" maxlength="28" placeholder="倒序输入">
         <button class="btn btn-primary" id="ansBtn" type="button">提交</button>
       </div>`;
     const inp = $("#ansInput");
@@ -705,13 +923,25 @@ function runT1(){
       submitted = true;
       const want = digits.split("").reverse().join("");
       if(val === want){
-        if(len > best) best = len;
-        lenIdx++;
+        if(curLen > best) best = curLen;
+        if(falling){
+          // 降位回测一旦答对，说明上一档（curLen+1）已确认过不去，直接定格当前最高位
+          finish();
+          return;
+        }
+        len = curLen + 1;
         attempt = 0;
         runTrial();
       } else if(attempt === 0){
         attempt = 1;
-        $("#stageBody").innerHTML = `<div class="hint" style="color:var(--amber);padding:28px 0">本次输入有误，同长度（${len} 位）再给一次机会…</div>`;
+        $("#stageBody").innerHTML = `<div class="hint" style="color:var(--amber);padding:28px 0">本次输入有误，同长度（${curLen} 位）再给一次机会…</div>`;
+        trackTimeout(runTrial, 900);
+      } else if(best === 0 && curLen > 3){
+        // 高起跳首轮连错 2 次：自动降 1 位回测，避免误伤成绩
+        falling = true;
+        len = curLen - 1;
+        attempt = 0;
+        $("#stageBody").innerHTML = `<div class="hint" style="color:var(--amber);padding:28px 0">${curLen} 位未通过，自动降 1 位回测（${len} 位）以定位真实水平…</div>`;
         trackTimeout(runTrial, 950);
       } else {
         finish();
@@ -731,15 +961,14 @@ function runT1(){
   runTrial();
 }
 
-// ---------- T2 随机符号替换（45s 净分，局部 DOM 更新 + Date.now 精准计时） ----------
+// ---------- T2 随机符号替换（45s 净分） ----------
 function runT2(){
   clearPhase();
   setTileActive(2);
   const shuffledSyms = shuffle(SYMBOLS);
   const map = shuffledSyms.map((s,i)=>({sym:s, digit:DIGITS[i]}));
   let correct = 0, wrong = 0, current = null;
-  const DURATION = 45000;
-  const endAt = Date.now() + DURATION;
+  const endAt = Date.now() + 45000;
 
   showStage("T2 · 加工速度（随机映射）", "45s");
 
@@ -758,13 +987,11 @@ function runT2(){
     current = next;
     symEl.textContent = current.sym;
   }
-
   function flashBox(isOk){
     symEl.classList.remove("ok","bad");
     void symEl.offsetWidth;
     symEl.classList.add(isOk ? "ok" : "bad");
   }
-
   function answer(n){
     if(!current || Date.now() >= endAt) return;
     const isOk = (n === Number(current.digit));
@@ -798,20 +1025,20 @@ function runT2(){
   }, 150);
 }
 
-// ---------- T3 Stroop（真正 75% 冲突 + 防连题 + 局部 DOM 更新 + Date.now 精准计时） ----------
+// ---------- T3 Stroop（去色中性按钮 + 75% 冲突 + 45s 净分） ----------
 function runT3(){
   clearPhase();
   setTileActive(3);
   let correct = 0, wrong = 0, word = null;
-  const DURATION = 45000;
-  const endAt = Date.now() + DURATION;
+  const endAt = Date.now() + 45000;
 
-  showStage("T3 · 抑制控制（75% 冲突）", "45s");
+  showStage("T3 · 抑制控制（去色按钮 · 75% 冲突）", "45s");
 
-  const sw = COLORS.map((c,i)=>`<button class="sw" type="button" data-i="${i}" style="border-color:${c.css}66">
-      <span style="color:${c.css}">${c.name}</span><kbd>${i+1}</kbd></button>`).join("");
+  // 按钮文字与边框统一中性色，消除色块对碰捷径，真正考察字色抑制
+  const sw = COLORS.map((c,i)=>`<button class="sw" type="button" data-i="${i}">
+      <span>${c.name}</span><kbd>${i+1}</kbd></button>`).join("");
   $("#stageBody").innerHTML = `
-    <div class="hint">这个字的<span style="color:var(--fg)">显示颜色</span>是什么？忽略字义（答错扣 1 分）</div>
+    <div class="hint">选出这个字的<span style="color:var(--fg)">显示颜色</span>（按钮故意去色，忽略字义，答错扣 1 分）</div>
     <div class="stroop-word" id="t3Word"></div>
     <div class="swatches">${sw}</div>
     <div class="hint">对 <b id="cOk">0</b>　错 <b id="cBad">0</b>　净 <b id="cNet">0</b></div>`;
@@ -834,13 +1061,11 @@ function runT3(){
     wEl.textContent = word.wordColor.name;
     wEl.style.color = word.ink.css;
   }
-
   function flashBox(isOk){
     wEl.classList.remove("ok","bad");
     void wEl.offsetWidth;
     wEl.classList.add(isOk ? "ok" : "bad");
   }
-
   function answer(i){
     if(!word || Date.now() >= endAt) return;
     const isOk = (i === COLORS.indexOf(word.ink));
@@ -879,47 +1104,56 @@ function runT3(){
 function stepDone(which){
   if(which === "t1"){
     $("#s1").innerHTML = `${ST.t1}<span>位</span>`;
+    $("#n1").textContent = t1NormLabel(ST.t1);
     $("#tile1").classList.remove("active");
     $("#tile1").classList.add("done");
     waitReady(
       "准备进入 T2 · 加工速度",
-      `T1 已完成（<b>${ST.t1} 位</b>）。接下来 45 秒根据顶部<b>随机打乱</b>的符号对照表输入对应数字（答错扣 1 分）。`,
+      `T1 已完成（<b>${ST.t1} 位</b> · ${t1NormLabel(ST.t1)}）。接下来 45 秒按顶部<b>随机打乱</b>的符号表输入数字（答错扣 1 分）。`,
       "开始 T2（45 秒）",
       runT2
     );
   }
   if(which === "t2"){
     $("#s2").innerHTML = `${ST.t2}<span>分</span>`;
+    $("#n2").textContent = `冷启动单科：${tierFromAbs("t2", ST.t2)}`;
     $("#tile2").classList.remove("active");
     $("#tile2").classList.add("done");
     waitReady(
       "准备进入 T3 · 抑制控制",
-      `T2 已完成（<b>${ST.t2} 分</b>）。接下来 45 秒忽略文字含义、选字的<b>显示颜色</b>（75% 冲突，答错扣 1 分）。`,
+      `T2 已完成（<b>${ST.t2} 分</b>）。接下来 45 秒忽略字义、选字的<b>显示颜色</b>（按钮已去色，75% 冲突，答错扣 1 分）。`,
       "开始 T3（45 秒）",
       runT3
     );
   }
   if(which === "t3"){
     $("#s3").innerHTML = `${ST.t3}<span>分</span>`;
+    $("#n3").textContent = `冷启动单科：${tierFromAbs("t3", ST.t3)}`;
     $("#tile3").classList.remove("active");
     $("#tile3").classList.add("done");
     askContext();
   }
 }
 
-// 结尾 2 秒轻量归因 + 90 分钟连续块确认
+// 结尾轻量归因（睡眠 + 1-5体感精力 + 90分钟块）
 function askContext(){
   clearPhase();
   setTileActive(0);
-  showStage("最后一步（2 秒归因）", "结算");
+  showStage("最后一步（轻量归因与结算）", "结算");
   let sleepVal = "";
+  let feelVal = null;
   const sleepOpts = ["<6h","6–7h","≥7h"];
+  const feelOpts = [1,2,3,4,5];
   $("#stageBody").innerHTML = `
-    <div class="hint" style="margin-bottom:8px">① 昨晚大概睡了多久？（可选，便于复盘趋势）</div>
-    <div class="row-actions" style="margin-top:0;margin-bottom:18px" id="sleepRow">
+    <div class="hint" style="margin-bottom:8px">① 昨晚大概睡了多久？（可选）</div>
+    <div class="row-actions" style="margin-top:0;margin-bottom:16px" id="sleepRow">
       ${sleepOpts.map(s=>`<button class="btn" type="button" data-sleep="${s}">${s}</button>`).join("")}
     </div>
-    <div class="hint" style="margin-bottom:8px;color:var(--fg)">② 今天有没有一段 ≥90 分钟、连续、不被打断的时间？</div>
+    <div class="hint" style="margin-bottom:8px">② 此刻主观体感精力？（1 极困 ～ 5 极清醒，可选，不参与算分）</div>
+    <div class="row-actions" style="margin-top:0;margin-bottom:18px" id="feelRow">
+      ${feelOpts.map(n=>`<button class="btn num" type="button" data-feel="${n}" style="min-width:44px;padding:7px 12px">${n}</button>`).join("")}
+    </div>
+    <div class="hint" style="margin-bottom:8px;color:var(--fg)">③ 今天有没有一段 ≥90 分钟、连续、不被打断的时间？</div>
     <div class="row-actions" style="margin-top:0">
       <button class="btn btn-primary" id="blkYes" type="button">有（直接出结果）</button>
       <button class="btn" id="blkNo" type="button">没有（最高封顶「中」）</button>
@@ -932,25 +1166,38 @@ function askContext(){
     sleepVal = (sleepVal === v) ? "" : v;
     $("#sleepRow").querySelectorAll("button").forEach(x=>x.classList.toggle("sel", x.dataset.sleep === sleepVal));
   });
-  $("#blkYes").addEventListener("click", ()=>{ hideStage(); complete(true, sleepVal); });
-  $("#blkNo").addEventListener("click", ()=>{ hideStage(); complete(false, sleepVal); });
+  $("#feelRow").addEventListener("click", e=>{
+    const b = e.target.closest("[data-feel]");
+    if(!b) return;
+    const n = Number(b.dataset.feel);
+    feelVal = (feelVal === n) ? null : n;
+    $("#feelRow").querySelectorAll("button").forEach(x=>x.classList.toggle("sel", Number(x.dataset.feel) === feelVal));
+  });
+  $("#blkYes").addEventListener("click", ()=>{ hideStage(); complete(true, sleepVal, feelVal); });
+  $("#blkNo").addEventListener("click", ()=>{ hideStage(); complete(false, sleepVal, feelVal); });
 }
 
-function complete(hasBlock, sleep){
+function complete(hasBlock, sleep, feel){
   ST.running = false;
   $("#startBtn").disabled = false;
   $("#startBtn").textContent = "再测一次";
 
-  const rec = compose(ST.t1, ST.t2, ST.t3, hasBlock, sleep);
+  const rec = compose(ST.t1, ST.t2, ST.t3, hasBlock, sleep, feel);
   rec.ts = Date.now();
   DB.history.push(rec);
   save(DB);
-  // 仅上报匿名完成次数，不上报任何档位或分数
   gc("done", "完成测试");
 
   renderResult(rec);
   renderHistory();
   renderTodayChip();
+  renderDiffButtons();
+
+  // 刷新个人纪录 或 极高水平（T1>=8 或 高档且 S>=1.10）触发克制黑金礼花
+  const isPeak = (rec.newPB && rec.newPB.length > 0) ||
+                 (rec.tier === "高" && ((rec.S != null && rec.S >= 1.10) || rec.t1 >= 8));
+  if(isPeak) fireGoldBurst();
+
   $("#resultCard").classList.add("flash");
   setTimeout(()=>$("#resultCard").classList.remove("flash"), 420);
 }
@@ -963,8 +1210,17 @@ function start(){
   $("#startBtn").disabled = true;
   $("#startBtn").textContent = "进行中…";
   ["#tile1","#tile2","#tile3"].forEach(s=>$(s).classList.remove("done","active"));
+  $("#n1").textContent = ""; $("#n2").textContent = ""; $("#n3").textContent = "";
   runT1();
 }
+
+$("#diffGroup").addEventListener("click", e=>{
+  const b = e.target.closest(".diff-btn");
+  if(!b || ST.running) return;
+  PREF.t1Mode = b.dataset.mode;
+  savePref(PREF);
+  renderDiffButtons();
+});
 
 // ============ 导出 ============
 $("#exportBtn").addEventListener("click", ()=>{
@@ -979,7 +1235,7 @@ $("#exportBtn").addEventListener("click", ()=>{
   setTimeout(()=>URL.revokeObjectURL(url), 1000);
 });
 
-// ============ 安全导入（严格校验 + 合并/覆盖可选） ============
+// ============ 安全导入 ============
 $("#importBtn").addEventListener("click", ()=>$("#importFile").click());
 $("#importFile").addEventListener("change", e=>{
   const f = e.target.files && e.target.files[0];
@@ -1050,25 +1306,30 @@ $("#fbLink").addEventListener("click", e=>{
   const r = DB.history[DB.history.length-1];
   const title = "状态评价表反馈";
   const body = r
-    ? `我的结果：${r.tier}\nT1 ${r.t1}｜T2 ${r.t2}｜T3 ${r.t3}${r.sleep ? "｜睡眠 "+r.sleep : ""}\n\n我想说：`
+    ? `我的结果：${r.tier}\nT1 ${r.t1}｜T2 ${r.t2}｜T3 ${r.t3}${r.sleep ? "｜睡眠 "+r.sleep : ""}${r.feel ? "｜体感 "+r.feel+"/5" : ""}\n\n我想说：`
     : "我想说：";
   window.open("https://github.com/kelecheers7/state-eval/issues/new?title=" +
     encodeURIComponent(title) + "&body=" + encodeURIComponent(body), "_blank");
 });
 
-// ============ 复制结果（适配 Obsidian 精力档口径） ============
+// ============ 复制结果 ============
 $("#copyBtn").addEventListener("click", async ()=>{
   const r = DB.history[DB.history.length-1];
   if(!r){ $("#copyBtn").textContent = "先测一次"; setTimeout(()=>$("#copyBtn").textContent="复制结果", 1200); return; }
   const d = new Date(r.ts), p = n => String(n).padStart(2,"0");
   const f = x => (x==null || !isFinite(x)) ? "—" : x.toFixed(2);
+  const shownDays = r.daysAfter || Math.max(1, baseline(false).totalDays);
+  const ctx = [];
+  if(r.sleep) ctx.push(`睡眠 ${r.sleep}`);
+  if(r.feel) ctx.push(`体感 ${r.feel}/5`);
+  ctx.push(r.hasBlock===false ? "无 ≥90 分钟连续块（已封顶「中」）" : "有 ≥90 分钟连续块");
   const lines = [
     `状态评价表 ${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`,
-    `档位：${r.tier}（建议任务精力上限：${TIER_ENERGY[r.tier] || r.tier}）`,
+    `档位：${r.tier}（建议任务精力上限：${TIER_ENERGY[r.tier] || r.tier}）${r.newPB && r.newPB.length ? "｜NEW PB: "+r.newPB.join("/") : ""}`,
     `T1 数字倒背 ${r.t1} 位｜T2 符号替换净分 ${r.t2}｜T3 Stroop 净分 ${r.t3}`,
-    (r.S==null) ? `冷启动（已有 ${r.baseN || 0}/5 天基线）`
+    (r.S==null) ? `冷启动（已累计 ${Math.min(shownDays,5)}/5 天基线）`
                 : `S=${f(r.S)}｜r=${f(r.r1)}/${f(r.r2)}/${f(r.r3)}${r.veto?"｜崩溃否决":""}`,
-    (r.sleep ? `昨晚睡眠：${r.sleep}｜` : "") + (r.hasBlock===false ? "无 ≥90 分钟连续块（已封顶「中」）" : "有 ≥90 分钟连续块")
+    ctx.join("｜")
   ];
   const text = lines.join("\n");
   try{
@@ -1088,6 +1349,7 @@ $("#startBtn").addEventListener("click", start);
 // ============ 初始化 ============
 function refresh(){
   renderTodayChip();
+  renderDiffButtons();
   renderHistory();
   const today = DB.history.filter(r => r && typeof r.ts === "number" && dayKey(r.ts) === dayKey(Date.now()));
   renderResult(today.length ? today[today.length-1] : null);
