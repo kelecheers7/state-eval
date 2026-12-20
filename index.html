@@ -191,6 +191,20 @@
   .hist-actions{display:flex;gap:7px;flex-wrap:wrap}
   .hist-actions .btn{font-size:12.5px;padding:6px 11px}
 
+  .view-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 8px}
+  .tabs{display:inline-flex;gap:4px;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:3px}
+  .tab-btn{padding:5px 12px;border-radius:6px;font-size:12.5px;color:var(--dim);transition:.12s}
+  .tab-btn:hover{color:var(--fg)}
+  .tab-btn.sel{background:#221a0c;color:var(--amber);font-weight:600;box-shadow:0 0 0 1px var(--amber-dim) inset}
+  .sort-bar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:12px;color:var(--dim)}
+  .sort-bar.hide{display:none}
+  .rank-badge{display:inline-block;min-width:26px;text-align:center;padding:1px 6px;border-radius:6px;font-size:11.5px;font-weight:700}
+  .rank-1{background:linear-gradient(90deg,#f0a020,#ffd27d);color:#140f04}
+  .rank-2{background:#2a261c;color:#e6c278;border:1px solid #594a24}
+  .rank-3{background:#221e1b;color:#c79b6b;border:1px solid #493828}
+  .rank-n{color:var(--dim)}
+  .col-hi{color:var(--amber);font-weight:650}
+
   .chart-wrap{margin:8px 0 14px;padding:12px 14px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px}
   .chart-cap{font-size:11.5px;color:var(--faint);margin-bottom:6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
   .chart-wrap svg{width:100%;height:96px;display:block;overflow:visible}
@@ -222,7 +236,7 @@
 <div class="wrap">
 
   <header>
-    <h1>状态评价表<small>精 · 三题客观打分 · v2.1.1</small></h1>
+    <h1>状态评价表<small>精 · 三题客观打分 · v2.1.2</small></h1>
     <div class="date" id="today"></div>
   </header>
 
@@ -307,6 +321,19 @@
     </div>
     <div id="pbBox"></div>
     <div id="chartBox"></div>
+    <div class="view-bar" id="viewBar">
+      <div class="tabs" id="histTabs">
+        <button class="tab-btn sel" type="button" data-tab="recent">最近记录</button>
+        <button class="tab-btn" type="button" data-tab="top">个人巅峰榜 Top 5</button>
+      </div>
+      <div class="sort-bar hide" id="topSortBar">
+        <span>按：</span>
+        <button class="diff-btn sel" type="button" data-sort="all">综合</button>
+        <button class="diff-btn" type="button" data-sort="t1">T1</button>
+        <button class="diff-btn" type="button" data-sort="t2">T2</button>
+        <button class="diff-btn" type="button" data-sort="t3">T3</button>
+      </div>
+    </div>
     <div class="table-wrap" id="historyBox"></div>
     <div class="note">
       <b>取值规则</b>　r<sub>i</sub> = 今日分 ÷ 基线中位数；S = 三项 r 的中位数。
@@ -752,15 +779,64 @@ function renderChart(){
   </div>`;
 }
 
+let histTab = "recent"; // "recent" | "top"
+let topSort = "all";    // "all" | "t1" | "t2" | "t3"
+
+function normComposite(r){
+  return (r.t1 || 0)/ABS.t1[2] + (r.t2 || 0)/ABS.t2[2] + (r.t3 || 0)/ABS.t3[2];
+}
+
 function renderHistory(){
   renderPB();
   renderChart();
   const box = $("#historyBox");
-  const h = DB.history.slice(-20).reverse();
-  if(!h.length){ box.innerHTML = '<div class="empty">还没有记录。跑第一次，基线从这里开始。</div>'; return; }
+  const viewBar = $("#viewBar");
+  const sortBar = $("#topSortBar");
+  if(!DB.history.length){
+    viewBar.style.display = "none";
+    box.innerHTML = '<div class="empty">还没有记录。跑第一次，基线从这里开始。</div>';
+    return;
+  }
+  viewBar.style.display = "flex";
+  sortBar.classList.toggle("hide", histTab !== "top");
+  document.querySelectorAll("#histTabs .tab-btn").forEach(b=>b.classList.toggle("sel", b.dataset.tab === histTab));
+  document.querySelectorAll("#topSortBar .diff-btn").forEach(b=>b.classList.toggle("sel", b.dataset.sort === topSort));
 
+  const f = x => (x==null||!isFinite(x)) ? "—" : x.toFixed(2);
+
+  if(histTab === "top"){
+    const ranked = DB.history.slice().sort((a,b)=>{
+      if(topSort === "t1") return (b.t1 - a.t1) || (normComposite(b) - normComposite(a)) || (b.ts - a.ts);
+      if(topSort === "t2") return (b.t2 - a.t2) || (normComposite(b) - normComposite(a)) || (b.ts - a.ts);
+      if(topSort === "t3") return (b.t3 - a.t3) || (normComposite(b) - normComposite(a)) || (b.ts - a.ts);
+      return (tierIndex(b.tier) - tierIndex(a.tier)) || (normComposite(b) - normComposite(a)) || (b.ts - a.ts);
+    }).slice(0, 5);
+
+    const rows = ranked.map((r, idx)=>{
+      const rank = idx + 1;
+      const rCls = rank <= 3 ? `rank-${rank}` : "rank-n";
+      const hi = r.tier === "高" || r.tier === "中";
+      return `<tr>
+        <td><span class="rank-badge ${rCls}">#${rank}</span></td>
+        <td style="text-align:left">${fmt(r.ts)}</td>
+        <td class="num ${topSort==='t1'?'col-hi':''}">${r.t1}</td>
+        <td class="num ${topSort==='t2'?'col-hi':''}">${r.t2}</td>
+        <td class="num ${topSort==='t3'?'col-hi':''}">${r.t3}</td>
+        <td class="num">${f(r.S)}</td>
+        <td>${r.sleep || "—"}</td>
+        <td class="num">${r.feel ? r.feel+"/5" : "—"}</td>
+        <td><span class="pill ${hi?'hi':'lo'}">${r.tier}</span></td>
+      </tr>`;
+    }).join("");
+
+    box.innerHTML = `<table>
+      <thead><tr><th>名次</th><th style="text-align:left">时间</th><th>T1</th><th>T2</th><th>T3</th><th>S</th><th>睡眠</th><th>体感</th><th>档位</th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
+    return;
+  }
+
+  const h = DB.history.slice(-20).reverse();
   const rows = h.map(r=>{
-    const f = x => (x==null||!isFinite(x)) ? "—" : x.toFixed(2);
     const hi = r.tier === "高" || r.tier === "中";
     const pbMark = (r.newPB && r.newPB.length) ? ' <span class="pill hi">PB</span>' : '';
     return `<tr>
@@ -779,6 +855,19 @@ function renderHistory(){
     <thead><tr><th>时间</th><th>T1</th><th>T2</th><th>T3</th><th>S</th><th>睡眠</th><th>体感</th><th>档位</th></tr></thead>
     <tbody>${rows}</tbody></table>`;
 }
+
+$("#histTabs").addEventListener("click", e=>{
+  const b = e.target.closest(".tab-btn");
+  if(!b) return;
+  histTab = b.dataset.tab;
+  renderHistory();
+});
+$("#topSortBar").addEventListener("click", e=>{
+  const b = e.target.closest(".diff-btn");
+  if(!b) return;
+  topSort = b.dataset.sort;
+  renderHistory();
+});
 
 function renderTodayChip(){
   const d = new Date();
