@@ -1111,24 +1111,47 @@ function runT1(){
     $("#stageBody").innerHTML = `
       <div class="hint" id="t1Hint">请在脑内<b>直接倒序</b>输入刚才的 ${curLen} 位数字（输入框已掩码防草稿，已输 <b id="t1Cnt">0</b> / ${curLen} 位）</div>
       <div class="input-row">
-        <input type="password" id="ansInput" autocomplete="new-password" inputmode="numeric" maxlength="28" placeholder="••••">
+        <input type="text" id="ansInput" name="t1_recall" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="numeric" maxlength="28" placeholder="••••" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-label="倒序数字输入">
         <button class="btn btn-primary" id="ansBtn" type="button">提交</button>
       </div>`;
     const inp = $("#ansInput");
     const btn = $("#ansBtn");
+    const MASK = "•";
+    let buf = "";
+    let composing = false;
+
+    const pinCaret = ()=>{
+      try{ inp.setSelectionRange(inp.value.length, inp.value.length); }catch(_){}
+    };
+    const syncMask = ()=>{
+      const raw = inp.value.replace(/[\uFF10-\uFF19]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+      const dots = (raw.match(/•/g) || []).length;
+      const added = raw.replace(/\D+/g, "");
+      if(dots < buf.length) buf = buf.slice(0, dots);
+      if(added) buf = (buf + added).slice(0, 28);
+      const masked = MASK.repeat(buf.length);
+      if(inp.value !== masked) inp.value = masked;
+      pinCaret();
+      const c = $("#t1Cnt");
+      if(c) c.textContent = buf.length;
+    };
+
     inp.addEventListener("paste", e=>e.preventDefault());
     inp.addEventListener("drop", e=>e.preventDefault());
-    inp.addEventListener("input", ()=>{
-      const cleaned = inp.value.replace(/\D+/g, "");
-      if(inp.value !== cleaned) inp.value = cleaned;
-      const c = $("#t1Cnt");
-      if(c) c.textContent = cleaned.length;
+    inp.addEventListener("copy", e=>e.preventDefault());
+    inp.addEventListener("cut", e=>e.preventDefault());
+    inp.addEventListener("compositionstart", ()=>{ composing = true; });
+    inp.addEventListener("compositionend", ()=>{ composing = false; syncMask(); });
+    inp.addEventListener("input", ()=>{ if(!composing) syncMask(); });
+    inp.addEventListener("mouseup", ()=>{
+      if(inp.selectionStart === inp.selectionEnd) pinCaret();
     });
     let submitted = false;
 
     const submit = ()=>{
       if(submitted) return;
-      const val = inp.value.replace(/\D+/g, "");
+      if(composing){ composing = false; syncMask(); }
+      const val = buf;
       if(!val){ $("#t1Hint").innerHTML = `请先在脑内倒序输入数字再提交（已输 <b id="t1Cnt">0</b> / ${curLen} 位）`; inp.focus(); return; }
       submitted = true;
       const want = digits.split("").reverse().join("");
@@ -1158,7 +1181,10 @@ function runT1(){
       }
     };
     btn.addEventListener("click", submit);
-    inp.addEventListener("keydown", e=>{ if(e.key === "Enter") submit(); });
+    inp.addEventListener("keydown", e=>{
+      if(e.key === "Enter"){ e.preventDefault(); submit(); }
+      else if(e.key === "ArrowLeft" || e.key === "Home"){ e.preventDefault(); pinCaret(); }
+    });
     inp.focus();
   }
 
